@@ -145,6 +145,12 @@ export function PlatformConsole({ role }: { role: string }) {
               <span>{label}</span>
             </button>
           ))}
+          <div className="pt-3 mt-3 border-t border-white/10">
+            <Link href="/" className="rh-nav-item !py-2.5 !px-3.5 !text-[14px]">
+              <IconChevron className="w-4 h-4 rotate-180 shrink-0" />
+              <span>Back to System</span>
+            </Link>
+          </div>
         </nav>
         <div className="p-5 border-t border-white/10 flex items-center justify-between">
           <div className="text-[12.5px] font-bold text-white/80">{isSuper ? "Super admin" : "Support officer"}</div>
@@ -160,6 +166,9 @@ export function PlatformConsole({ role }: { role: string }) {
             {tab === "overview" ? "Platform overview" : tab === "welfare" ? "Welfare Contribution Register" : tab === "plans" ? "Plans & pricing" : "Platform audit"}
           </div>
           <div className="flex-1" />
+          <Link href="/" className="rh-btn rh-btn-outline rh-btn-sm">
+            ← Back to System
+          </Link>
           {!isSuper ? (
             <span className="rh-pill hidden sm:inline-flex" style={{ background: "var(--amber-soft)", color: "#8a6400" }}>
               <span className="dot" /> Read-only · verify payments

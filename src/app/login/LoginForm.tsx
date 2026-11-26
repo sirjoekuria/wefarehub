@@ -213,12 +213,20 @@ export function LoginForm() {
           <span className="font-bold text-slate-800 text-[15px]">RiderHub 360</span>
         </Link>
         <div className="flex-1" />
-        <Link
-          href="/register"
-          className="text-[13px] text-emerald-700 hover:text-emerald-800 font-semibold px-3.5 py-1.5 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition-all"
-        >
-          Register Association →
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/"
+            className="text-[13px] text-slate-600 hover:text-slate-900 font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-all"
+          >
+            ← Back to System
+          </Link>
+          <Link
+            href="/register"
+            className="hidden sm:inline-flex text-[13px] text-emerald-700 hover:text-emerald-800 font-semibold px-3.5 py-1.5 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition-all"
+          >
+            Register Association →
+          </Link>
+        </div>
       </header>
 
       {/* Main Login Card */}

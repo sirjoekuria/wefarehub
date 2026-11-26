@@ -204,8 +204,14 @@ function RegisterContent() {
           <span className="font-bold text-slate-800 text-[15px]">RiderHub 360</span>
         </Link>
         <div className="flex-1" />
-        <div className="flex items-center gap-3">
-          <span className="text-[13px] text-slate-500 hidden sm:inline">Already registered?</span>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            href="/"
+            className="text-[13px] text-slate-600 hover:text-slate-900 font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-all"
+          >
+            ← Back to System
+          </Link>
+          <span className="text-[13px] text-slate-500 hidden md:inline">Already registered?</span>
           <Link
             href="/login"
             className="text-[13px] text-emerald-700 hover:text-emerald-800 font-semibold px-3.5 py-1.5 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition-all"
