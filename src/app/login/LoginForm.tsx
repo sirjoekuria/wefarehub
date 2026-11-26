@@ -568,27 +568,6 @@ export function LoginForm() {
               </div>
             ) : (
               <form onSubmit={handleGoogleSubmit} className="space-y-4 pt-2">
-                {/* One click chip for super admin */}
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                    Quick Select: Super Admin
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGoogleEmail("kuriajoe85@gmail.com");
-                      setGoogleName("Joseph Kuria");
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/30 text-xs transition-all flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900">kuriajoe85@gmail.com</div>
-                      <div className="text-[11px] text-emerald-700 font-semibold">Super Admin (Joseph Kuria)</div>
-                    </div>
-                    <span className="text-emerald-600 text-xs font-bold">Select →</span>
-                  </button>
-                </div>
-
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Google Email Address

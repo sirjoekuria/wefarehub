@@ -9,6 +9,9 @@ import {
   IconArrow,
 } from "@/components/icons";
 import { DEPLOY_TAG } from "@/lib/identity";
+import { getSessionUser } from "@/lib/authz";
+
+export const dynamic = "force-dynamic";
 
 const steps = [
   {
@@ -35,7 +38,10 @@ const features = [
   { icon: IconShield, title: "Tenant-isolated & audited", body: "Strict organisation and station scoping enforced in the backend, with an append-only audit trail." },
 ];
 
-export default function Landing() {
+export default async function Landing() {
+  const user = await getSessionUser();
+  const isSuperAdmin = user?.platformRole === "super_admin";
+
   return (
     <div className="min-h-screen bg-[var(--paper)] overflow-x-hidden">
       <header className="border-b border-[var(--line)] bg-white/85 backdrop-blur sticky top-0 z-40">
@@ -52,12 +58,16 @@ export default function Landing() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <Link href="/welfare" className="rh-btn rh-btn-ghost hidden md:inline-flex text-[13px]">
-              Welfare Register
-            </Link>
-            <Link href="/platform" className="rh-btn rh-btn-ghost hidden sm:inline-flex text-[13px]">
-              Super Admin
-            </Link>
+            {isSuperAdmin ? (
+              <>
+                <Link href="/welfare" className="rh-btn rh-btn-ghost hidden md:inline-flex text-[13px]">
+                  Welfare Register
+                </Link>
+                <Link href="/platform" className="rh-btn rh-btn-ghost hidden sm:inline-flex text-[13px]">
+                  Super Admin
+                </Link>
+              </>
+            ) : null}
             <Link href="/register" className="rh-btn rh-btn-ghost hidden lg:inline-flex text-[13px] text-emerald-800 font-bold">
               Register Association
             </Link>
