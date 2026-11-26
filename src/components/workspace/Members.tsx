@@ -54,7 +54,7 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
     if (isChair) return;
     fetch(`/api/stations?orgId=${org.id}`)
       .then((r) => r.json())
-      .then((d) => setStations((d ?? []) as { id: number; name: string; code: string; isArchived: boolean; memberCount: number }[]))
+      .then((d) => setStations(Array.isArray(d) ? d : []))
       .catch(() => {});
   }, [org.id, isChair]);
 

@@ -72,12 +72,15 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
     if (!isChair)
       fetch(`/api/stations?orgId=${org.id}`)
         .then((r) => r.json())
-        .then((d: unknown) => setStations(d as { id: number; name: string }[]))
+        .then((d: unknown) => setStations(Array.isArray(d) ? (d as { id: number; name: string }[]) : []))
         .catch(() => {});
   }, [org.id, isChair]);
 
   useEffect(() => {
-    fetch("/api/notifications").then((r) => r.json()).then((d) => setNotifs(d)).catch(() => {});
+    fetch("/api/notifications")
+      .then((r) => r.json())
+      .then((d: unknown) => setNotifs(Array.isArray(d) ? (d as { id: number; title: string; body: string | null; readAt: string | null }[]) : []))
+      .catch(() => {});
   }, [tab, refreshKey]);
 
   const unread = notifs.filter((n) => !n.readAt).length;
