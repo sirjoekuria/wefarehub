@@ -39,14 +39,14 @@ export default function Landing() {
   return (
     <div className="min-h-screen bg-[var(--paper)] overflow-x-hidden">
       <header className="border-b border-[var(--line)] bg-white/85 backdrop-blur sticky top-0 z-40">
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="mx-auto max-w-6xl px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <span className="w-10 h-10 rounded-xl bg-[var(--pine-deep)] text-[var(--amber)] flex items-center justify-center shrink-0">
               <IconBike className="w-6 h-6" />
             </span>
             <div className="leading-none min-w-0">
-              <div className="font-display font-700 font-bold text-[17px] tracking-tight truncate">RiderHub 360</div>
-              <div className="text-[10px] sm:text-[10.5px] font-semibold tracking-[0.14em] uppercase text-[var(--ink-faint)] truncate">
+              <div className="font-display font-bold text-[16px] sm:text-[17px] tracking-tight truncate">RiderHub 360</div>
+              <div className="text-[10px] sm:text-[10.5px] font-semibold tracking-[0.14em] uppercase text-[var(--ink-faint)] truncate hidden xs:block sm:block">
                 Bodaboda association SaaS
               </div>
             </div>
@@ -61,7 +61,7 @@ export default function Landing() {
             <Link href="/register" className="rh-btn rh-btn-ghost hidden lg:inline-flex text-[13px] text-emerald-800 font-bold">
               Register Association
             </Link>
-            <Link href="/login" className="rh-btn rh-btn-primary">
+            <Link href="/login" className="rh-btn rh-btn-primary !px-3.5 !py-2 text-[13px] sm:text-[13.5px]">
               Sign In <IconArrow className="w-4 h-4" />
             </Link>
           </div>

@@ -730,18 +730,20 @@ html.dark .segmented button.selected {
   background: #fafbf8;
 }
 
-.rh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: 9px;
-  font-size: 13.5px;
-  font-weight: 700;
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms, color 120ms, transform 60ms;
-  white-space: nowrap;
+@layer components {
+  .rh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms, color 120ms, transform 60ms;
+    white-space: nowrap;
+  }
 }
 .rh-btn:active {
   transform: translateY(1px);
@@ -788,16 +790,18 @@ html.dark .segmented button.selected {
   pointer-events: none;
 }
 
-.rh-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  white-space: nowrap;
+@layer components {
+  .rh-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
 }
 .rh-pill .dot {
   width: 6px;
