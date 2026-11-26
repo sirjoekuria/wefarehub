@@ -184,6 +184,43 @@ export type CardPublic = {
 };
 
 export type StationMemberOption = { id: number; name: string; membershipNumber: string | null };
+
+export type StationOfficialCard = {
+  id: number;
+  userId: number;
+  role: "chairperson" | "secretary" | "deputy_chairperson";
+  status: string;
+  note: string | null;
+  appointedAt: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  avatarUrl: string | null;
+  residentialArea?: string | null;
+  nationalId?: string | null;
+};
+
+export type StationMemberCard = {
+  id: number;
+  firstName: string;
+  middleName: string | null;
+  surname: string;
+  membershipNumber: string | null;
+  existingQrId: string | null;
+  photoUrl: string | null;
+  status: string;
+  phone: string | null;
+  registrationDate: string | null;
+  stationId: number;
+};
+
+export type StationMembersPage = {
+  items: StationMemberCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
 export type CandidateOfficial = { id: number; fullName: string; email: string; phone: string | null };
 export type OfficialRow = { id: number; userId: number; name: string; email: string; phone: string | null; role: string; status: string; note: string | null };
 export type AuditLogItem = { id: number; action: string; entity: string | null; entityId: string | null; userName: string | null; details: Record<string, unknown> | null; createdAt: string };

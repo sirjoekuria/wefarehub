@@ -35,15 +35,30 @@ if (process.env.NODE_ENV !== "production") {
   globalForDb.__arenaDrizzle = db;
 }
 
-/** Immediately persist database snapshot to disk so data is never lost */
+let persisting: Promise<void> | null = null;
+let persistQueued = false;
+
+/** Persist database snapshot to disk asynchronously without blocking the event loop */
 export async function persistDb(): Promise<void> {
-  try {
-    const blob = await pglite.dumpDataDir();
-    const buf = Buffer.from(await blob.arrayBuffer());
-    fs.writeFileSync(tarPath, buf);
-  } catch (e) {
-    console.error("Failed to immediately persist database snapshot:", e);
+  if (persisting) {
+    persistQueued = true;
+    return persisting;
   }
+  persisting = (async () => {
+    try {
+      do {
+        persistQueued = false;
+        const blob = await pglite.dumpDataDir();
+        const buf = Buffer.from(await blob.arrayBuffer());
+        await fs.promises.writeFile(tarPath, buf);
+      } while (persistQueued);
+    } catch (e) {
+      console.error("Failed to persist database snapshot:", e);
+    } finally {
+      persisting = null;
+    }
+  })();
+  return persisting;
 }
 
 /** Persist changes back to disk snapshot asynchronously without blocking queries */

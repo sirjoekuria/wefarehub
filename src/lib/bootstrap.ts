@@ -70,6 +70,9 @@ export async function ensureSeeded(): Promise<void> {
           VALUES ('kuriajoe85@gmail.com', $1, 'Joseph Kuria', '254700898950', 'super_admin')
           ON CONFLICT (email) DO UPDATE SET platform_role = 'super_admin';
         `, [adminPass]);
+
+        // 4. Ensure all serial primary key sequences are synchronized with MAX(id) once at startup
+        await syncAllSequences();
       } catch (e) {
         console.error("ensureSeeded error:", e);
       }
@@ -77,8 +80,6 @@ export async function ensureSeeded(): Promise<void> {
   }
 
   await seeding;
-  // 4. Ensure all serial primary key sequences are synchronized with MAX(id)
-  await syncAllSequences();
 }
 
 /**

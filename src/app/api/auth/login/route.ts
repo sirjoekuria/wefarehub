@@ -52,13 +52,6 @@ export async function POST(req: Request) {
       u = { ...u, platformRole: "super_admin" };
     }
 
-    // Clean up any stale test orgs and cascade memberships
-    const staleOrgs = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, "rocs-crew-2"));
-    for (const stale of staleOrgs) {
-      await db.delete(organizationMemberships).where(eq(organizationMemberships.orgId, stale.id));
-      await db.delete(organizations).where(eq(organizations.id, stale.id));
-    }
-
     // Ensure super_admin has owner access to all organizations
     if (u.platformRole === "super_admin") {
       const allActiveOrgs = await db.select({ id: organizations.id }).from(organizations);

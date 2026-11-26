@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Ctx } from "./ctx";
 import { Spinner, EmptyState, Modal, Field, ErrorNote, StatusPill } from "@/components/rh-ui";
 import { IconPlus, IconLink, IconStages, IconX, IconCheck } from "@/components/icons";
+import { StationDetail } from "./StationDetail";
 
 type Station = {
   id: number; name: string; code: string; location: string | null; description: string | null;
@@ -13,7 +14,17 @@ type Station = {
 type Candidate = { id: number; memberId: number; fullName: string; phone: string; membershipNumber: string };
 type Invitation = { id: number; token: string; isRevoked: boolean; expiresAt: string; usesCount: number; maxUses: number };
 
-export function Stations({ org, refreshKey, refresh, isOfficer }: Ctx) {
+export function Stations({
+  org,
+  refreshKey,
+  refresh,
+  isOfficer,
+  initialStationId,
+  onClearInitialStation,
+}: Ctx & {
+  initialStationId?: number | null;
+  onClearInitialStation?: () => void;
+}) {
   const [rows, setRows] = useState<Station[] | null>(null);
   const [invites, setInvites] = useState<Record<number, Invitation>>({});
   const [busy, setBusy] = useState(false);
@@ -23,6 +34,9 @@ export function Stations({ org, refreshKey, refresh, isOfficer }: Ctx) {
   const [form, setForm] = useState({ name: "", code: "", location: "", description: "" });
   const [officials, setOfficials] = useState({ chairpersonUserId: 0, secretaryUserId: 0, deputyUserId: 0 });
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+
+  // ── New: selected station for drill-down view ──
+  const [selectedStation, setSelectedStation] = useState<Station | null>(null);
 
   const load = () => {
     fetch(`/api/stations?orgId=${org.id}`)
@@ -38,19 +52,6 @@ export function Stations({ org, refreshKey, refresh, isOfficer }: Ctx) {
       .catch(() => setRows([]));
   };
   useEffect(load, [org.id, refreshKey]);
-
-  async function loadInvites(stationId: number) {
-    // invitations are exposed via the create/revoke responses; list through same endpoint pattern
-    const res = await fetch(`/api/stations/${stationId}/invitation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: org.id, action: "list" }) });
-    if (res.ok) {
-      const d = await res.json();
-      if (d.active) setInvites((m) => ({ ...m, [stationId]: d.active }));
-      else setInvites((m) => ({ ...m, [stationId]: undefined as never }));
-    }
-  }
-  useEffect(() => {
-    if (rows) rows.filter((r) => !r.isArchived).forEach((r) => loadInvites(r.id).catch(() => {}));
-  }, [rows]);
 
   useEffect(() => {
     if (edit && isOfficer) {
@@ -136,6 +137,25 @@ export function Stations({ org, refreshKey, refresh, isOfficer }: Ctx) {
 
   if (!rows) return <Spinner />;
 
+  const activeStation =
+    selectedStation ?? (initialStationId ? rows.find((r) => r.id === initialStationId) ?? null : null);
+
+  // ── Drill-down: show StationDetail instead of list ──
+  if (activeStation) {
+    return (
+      <StationDetail
+        station={activeStation}
+        org={org}
+        isOfficer={isOfficer}
+        isChair={!isOfficer}
+        onBack={() => {
+          setSelectedStation(null);
+          onClearInitialStation?.();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="w-full space-y-5">
       <div className="flex items-center">
@@ -208,6 +228,15 @@ export function Stations({ org, refreshKey, refresh, isOfficer }: Ctx) {
                   busy={busy}
                   onAction={(a) => invite(s.id, a)}
                 />
+
+                {/* ── View Station button — opens StationDetail drill-down ── */}
+                <button
+                  className="rh-btn rh-btn-primary w-full justify-center font-bold"
+                  onClick={() => setSelectedStation(s)}
+                >
+                  <IconStages className="w-4 h-4" />
+                  Open Station
+                </button>
               </div>
             );
           })}

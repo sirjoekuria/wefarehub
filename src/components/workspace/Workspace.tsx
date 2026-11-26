@@ -44,6 +44,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   const isOfficer = role === "owner" || role === "admin";
 
   const [tab, setTab] = useState<Tab>("dashboard");
+  const [openStationId, setOpenStationId] = useState<number | null>(null);
   const [stations, setStations] = useState<{ id: number; name: string }[]>([]);
   const [stationFilter, setStationFilter] = useState<number | "all">("all");
   const [me, setMe] = useState<{ orgs: { orgId: number; name: string; slug: string; role: string }[]; chairStations: { orgSlug: string; orgName: string; stationName: string }[] } | null>(null);
@@ -115,6 +116,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   };
 
   function pickTab(t: Tab) {
+    if (t !== "stations") setOpenStationId(null);
     setTab(t);
     setMenuOpen(false);
     setSwitchOpen(false);
@@ -285,7 +287,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
               ) : null}
             </button>
             {bellOpen ? (
-              <div className="absolute right-0 top-11 w-[85vw] max-w-80 rh-card shadow-xl z-40">
+              <div className="absolute right-0 top-11 w-80 !max-w-[calc(100vw-2rem)] rh-card shadow-xl z-40">
                 <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--line)]">
                   <div className="font-bold text-[13px]">Notifications</div>
                   <button
@@ -327,37 +329,69 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
               {org.code} <IconChevron className="w-3.5 h-3.5 rotate-90" />
             </button>
             {switchOpen ? (
-              <div className="absolute right-0 top-10 w-[78vw] max-w-64 rh-card shadow-xl z-40 p-1.5">
+              <div className="absolute right-0 top-10 w-72 !max-w-[calc(100vw-2rem)] rh-card shadow-xl z-40 p-1.5 space-y-0.5">
                 {me?.orgs.map((o) => (
-                  <button key={o.orgId} className="rh-nav-item w-full" onClick={() => router.push(`/w/${o.slug}`)}>
+                  <button
+                    key={o.orgId}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
+                      o.orgId === org.id ? "bg-[var(--pine-soft)]/60" : "hover:bg-[var(--paper)]"
+                    }`}
+                    onClick={() => {
+                      setSwitchOpen(false);
+                      router.push(`/w/${o.slug}`);
+                    }}
+                  >
                     <span className="w-9 h-9 rounded-lg bg-[var(--pine-soft)] text-[var(--pine-deep)] text-[12px] font-bold flex items-center justify-center shrink-0">
                       {o.name.slice(0, 2).toUpperCase()}
                     </span>
-                    <span className="flex-1 min-w-0 text-left">
-                      <span className="block text-[12.5px] font-bold truncate text-[var(--ink)]">{o.name}</span>
-                      <span className="block text-[10.5px] uppercase tracking-wide">{o.role}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13px] font-bold truncate text-[var(--ink)]">{o.name}</span>
+                      <span className="block text-[10.5px] font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+                        {o.role}
+                      </span>
                     </span>
                   </button>
                 ))}
                 {me?.chairStations.filter((c) => c.orgSlug !== org.slug).map((c) => (
-                  <button key={c.orgSlug + c.stationName} className="rh-nav-item w-full" onClick={() => router.push(`/w/${c.orgSlug}`)}>
-                    <IconStages className="w-4 h-4" />
-                    <span className="flex-1 min-w-0 text-left">
-                      <span className="block text-[12.5px] font-bold truncate text-[var(--ink)]">{c.stationName}</span>
-                      <span className="block text-[10.5px]">Chair · {c.orgName}</span>
+                  <button
+                    key={c.orgSlug + c.stationName}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--paper)] transition-colors"
+                    onClick={() => {
+                      setSwitchOpen(false);
+                      router.push(`/w/${c.orgSlug}`);
+                    }}
+                  >
+                    <span className="w-9 h-9 rounded-lg bg-[var(--paper)] text-[var(--ink-soft)] flex items-center justify-center shrink-0">
+                      <IconStages className="w-4 h-4" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13px] font-bold truncate text-[var(--ink)]">{c.stationName}</span>
+                      <span className="block text-[10.5px] font-semibold text-[var(--ink-faint)] truncate">
+                        Chair · {c.orgName}
+                      </span>
                     </span>
                   </button>
                 ))}
                 {user.platformRole ? (
-                  <button className="rh-nav-item w-full" onClick={() => router.push("/platform")}>
-                    <IconCog className="w-4 h-4" />
-                    <span className="text-[12.5px] font-bold text-[var(--ink)]">Platform admin</span>
+                  <button
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--paper)] text-[var(--ink)] transition-colors"
+                    onClick={() => {
+                      setSwitchOpen(false);
+                      router.push("/platform");
+                    }}
+                  >
+                    <IconCog className="w-4 h-4 text-[var(--ink-soft)] shrink-0" />
+                    <span className="text-[13px] font-bold text-[var(--ink)]">Platform admin</span>
                   </button>
                 ) : null}
                 <div className="border-t border-[var(--line)] mt-1 pt-1">
-                  <Link href="/" className="rh-nav-item w-full">
-                    <IconCard className="w-4 h-4" />
-                    <span className="text-[12.5px] font-bold text-[var(--ink)]">RiderHub home</span>
+                  <Link
+                    href="/"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--paper)] text-[var(--ink)] transition-colors"
+                    onClick={() => setSwitchOpen(false)}
+                  >
+                    <IconCard className="w-4 h-4 text-[var(--ink-soft)] shrink-0" />
+                    <span className="text-[13px] font-bold text-[var(--ink)]">RiderHub home</span>
                   </Link>
                 </div>
               </div>
@@ -374,11 +408,13 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
           ) : (
             <>
               {tab === "dashboard" ? (
-                <Dashboard {...ctx} onStationClick={(id) => { setStationFilter(id); setTab("members"); }} />
+                <Dashboard {...ctx} onStationClick={(id) => { setOpenStationId(id); setTab("stations"); }} />
               ) : null}
               {tab === "applications" ? <Applications {...ctx} /> : null}
               {tab === "members" ? <Members {...ctx} /> : null}
-              {tab === "stations" ? <Stations {...ctx} /> : null}
+              {tab === "stations" ? (
+                <Stations {...ctx} initialStationId={openStationId} onClearInitialStation={() => setOpenStationId(null)} />
+              ) : null}
               {tab === "verify" ? <VerifyTab {...ctx} /> : null}
               {tab === "fields" ? <Fields {...ctx} /> : null}
               {tab === "reports" ? <Reports {...ctx} /> : null}
