@@ -46,6 +46,8 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [openStationId, setOpenStationId] = useState<number | null>(null);
   const [stations, setStations] = useState<{ id: number; name: string }[]>([]);
+  // Safety: always ensure stations is a plain array regardless of API shape
+  const safeStations = Array.isArray(stations) ? stations : [];
   const [stationFilter, setStationFilter] = useState<number | "all">("all");
   const [me, setMe] = useState<{ orgs: { orgId: number; name: string; slug: string; role: string }[]; chairStations: { orgSlug: string; orgName: string; stationName: string }[] } | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
@@ -254,7 +256,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
               aria-label="Station filter"
             >
               <option value="all">All stations</option>
-              {stations.map((s) => (
+              {safeStations.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>

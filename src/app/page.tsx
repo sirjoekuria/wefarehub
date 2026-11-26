@@ -103,9 +103,11 @@ export default async function Landing() {
             <Link href="/login" className="rh-btn rh-btn-outline text-[14.5px]">
               Sign In to Workspace
             </Link>
-            <Link href="/welfare" className="rh-btn rh-btn-ghost text-[14.5px]">
-              Welfare Contribution Register
-            </Link>
+            {isSuperAdmin && (
+              <Link href="/welfare" className="rh-btn rh-btn-ghost text-[14.5px]">
+                Welfare Contribution Register
+              </Link>
+            )}
           </div>
           <div className="mt-8 flex flex-wrap gap-2 overflow-hidden">
             {["Githurai Kimwi Association", "ROCS CREW"].map((o) => (
@@ -168,12 +170,16 @@ export default async function Landing() {
               </p>
             </div>
             <div className="flex flex-wrap sm:flex-nowrap gap-3 shrink-0">
-              <Link href="/platform" className="rh-btn bg-[var(--amber)] text-[#101b14] hover:bg-[var(--amber)]/90 font-bold">
-                Super Admin Console
-              </Link>
-              <Link href="/welfare" className="rh-btn bg-white/10 hover:bg-white/20 text-white font-bold border border-white/20">
-                Welfare Register Direct
-              </Link>
+              {isSuperAdmin && (
+                <>
+                  <Link href="/platform" className="rh-btn bg-[var(--amber)] text-[#101b14] hover:bg-[var(--amber)]/90 font-bold">
+                    Super Admin Console
+                  </Link>
+                  <Link href="/welfare" className="rh-btn bg-white/10 hover:bg-white/20 text-white font-bold border border-white/20">
+                    Welfare Register Direct
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
