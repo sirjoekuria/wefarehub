@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { db, scheduleSave } from "@/db";
-import { users, sessions, organizationMemberships, stationOfficials, pickupStations, organizations } from "@/db/rh-schema";
+import { db } from "@/db";
+import { users, organizationMemberships, stationOfficials, pickupStations, organizations } from "@/db/rh-schema";
 import { verifyPassword, hashPassword } from "@/lib/password";
-import { HttpError, SESSION_COOKIE } from "@/lib/authz";
+import { createSessionToken, HttpError, SESSION_COOKIE, type SessionUser } from "@/lib/authz";
 import { fail, body } from "@/lib/rh-api";
 import { ensureSeeded } from "@/lib/bootstrap";
 
@@ -75,13 +74,12 @@ export async function POST(req: Request) {
       }
     }
 
-    const token = (randomUUID() + randomUUID()).replace(/-/g, "").slice(0, 64);
-    await db.insert(sessions).values({
-      token,
-      userId: u.id,
-      expiresAt: new Date(Date.now() + 7 * 86400000),
+    const token = createSessionToken({
+      id: u.id,
+      email: u.email,
+      fullName: u.fullName,
+      platformRole: (u.platformRole as SessionUser["platformRole"]) ?? null,
     });
-    scheduleSave();
 
     const [mems, chairs] = await Promise.all([
       db

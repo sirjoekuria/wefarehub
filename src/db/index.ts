@@ -4,8 +4,12 @@ import path from "node:path";
 import fs from "node:fs";
 
 const dataDir = path.join(process.cwd(), ".data");
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+try {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+} catch {
+  // Read-only filesystem in serverless production (e.g. Vercel /var/task)
 }
 
 const tarPath = path.join(dataDir, "pgdata.tar");
@@ -40,6 +44,7 @@ let persistQueued = false;
 
 /** Persist database snapshot to disk asynchronously without blocking the event loop */
 export async function persistDb(): Promise<void> {
+  if (process.env.VERCEL === "1") return;
   if (persisting) {
     persistQueued = true;
     return persisting;

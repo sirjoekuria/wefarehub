@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function POST() {
   const c = await cookies();
   const t = c.get(SESSION_COOKIE)?.value;
-  if (t) await db.delete(sessions).where(eq(sessions.token, t));
+  if (t && !t.startsWith("v1.")) await db.delete(sessions).where(eq(sessions.token, t));
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(SESSION_COOKIE);
   return res;

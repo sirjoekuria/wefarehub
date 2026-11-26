@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { and, eq, desc, sql, notInArray } from "drizzle-orm";
 import { db } from "@/db";
@@ -31,6 +32,54 @@ export type SessionUser = {
   platformRole: "super_admin" | "support" | null;
 };
 
+function getSessionSecret(): string {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.ROCPAY_WEBHOOK_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    "rh360-stateless-session-secret-v1"
+  );
+}
+
+/** Creates an HMAC-SHA256 signed session cookie so auth works across serverless instances. */
+export function createSessionToken(user: SessionUser, ttlMs = 7 * 86400000): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      platformRole: user.platformRole,
+      exp: Date.now() + ttlMs,
+    }),
+    "utf8",
+  ).toString("base64url");
+  const sig = createHmac("sha256", getSessionSecret()).update(payload).digest("base64url");
+  return `v1.${payload}.${sig}`;
+}
+
+export function verifySessionToken(token: string): SessionUser | null {
+  if (!token.startsWith("v1.")) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [, payload, sig] = parts;
+  const expected = createHmac("sha256", getSessionSecret()).update(payload).digest("base64url");
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as SessionUser & { exp?: number };
+    if (!data || typeof data.id !== "number" || !data.email || !data.exp || data.exp < Date.now()) return null;
+    return {
+      id: data.id,
+      email: data.email,
+      fullName: data.fullName,
+      platformRole: data.platformRole ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export type OrgRole = "owner" | "admin" | "secretary" | "treasurer";
 
 /** Everything a user may do inside one organization, derived server-side. */
@@ -45,6 +94,8 @@ export type OrgAccess = {
 export async function getSessionUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  const signed = verifySessionToken(token);
+  if (signed) return signed;
   const rows = await db
     .select({
       token: sessions.token,
