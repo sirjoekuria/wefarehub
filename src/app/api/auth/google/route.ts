@@ -56,7 +56,8 @@ export async function POST(req: Request) {
       res.cookies.set(SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "lax",
-        maxAge: 7 * 86400,
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 30 * 86400,
         path: "/",
       });
       return res;
@@ -139,7 +140,8 @@ export async function POST(req: Request) {
     res.cookies.set(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",
-      maxAge: 7 * 86400,
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 30 * 86400,
       path: "/",
     });
     return res;

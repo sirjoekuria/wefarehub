@@ -42,7 +42,7 @@ function getSessionSecret(): string {
 }
 
 /** Creates an HMAC-SHA256 signed session cookie so auth works across serverless instances. */
-export function createSessionToken(user: SessionUser, ttlMs = 7 * 86400000): string {
+export function createSessionToken(user: SessionUser, ttlMs = 30 * 86400000): string {
   const payload = Buffer.from(
     JSON.stringify({
       id: user.id,
@@ -116,6 +116,38 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     fullName: row.fullName,
     platformRole: (row.platformRole as SessionUser["platformRole"]) ?? null,
   };
+}
+
+/** Resolve the primary destination (/w/[slug] or /platform) for a signed-in user. */
+export async function getDefaultRedirectForUser(
+  userId: number,
+  platformRole: SessionUser["platformRole"],
+): Promise<string> {
+  const [mems, chairs] = await Promise.all([
+    db
+      .select({ slug: organizations.slug })
+      .from(organizationMemberships)
+      .innerJoin(organizations, eq(organizationMemberships.orgId, organizations.id))
+      .where(eq(organizationMemberships.userId, userId))
+      .limit(1),
+    db
+      .select({ orgSlug: organizations.slug })
+      .from(stationOfficials)
+      .innerJoin(pickupStations, eq(stationOfficials.stationId, pickupStations.id))
+      .innerJoin(organizations, eq(pickupStations.orgId, organizations.id))
+      .where(
+        and(
+          eq(stationOfficials.userId, userId),
+          eq(stationOfficials.role, "chairperson"),
+          eq(stationOfficials.status, "active"),
+        ),
+      )
+      .limit(1),
+  ]);
+  if (mems.length > 0) return `/w/${mems[0].slug}`;
+  if (chairs.length > 0) return `/w/${chairs[0].orgSlug}`;
+  if (platformRole === "super_admin") return "/platform";
+  return "/register";
 }
 
 export async function requireUser(): Promise<SessionUser> {

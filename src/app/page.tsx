@@ -9,7 +9,7 @@ import {
   IconArrow,
 } from "@/components/icons";
 import { DEPLOY_TAG } from "@/lib/identity";
-import { getSessionUser } from "@/lib/authz";
+import { getSessionUser, getDefaultRedirectForUser } from "@/lib/authz";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,7 @@ const features = [
 export default async function Landing() {
   const user = await getSessionUser();
   const isSuperAdmin = user?.platformRole === "super_admin";
+  const workspaceUrl = user ? await getDefaultRedirectForUser(user.id, user.platformRole) : "/login";
 
   return (
     <div className="min-h-screen bg-[var(--paper)] overflow-x-hidden">
@@ -71,8 +72,8 @@ export default async function Landing() {
             <Link href="/register" className="rh-btn rh-btn-ghost hidden lg:inline-flex text-[13px] text-emerald-800 font-bold">
               Register Association
             </Link>
-            <Link href="/login" className="rh-btn rh-btn-primary !px-3.5 !py-2 text-[13px] sm:text-[13.5px]">
-              Sign In <IconArrow className="w-4 h-4" />
+            <Link href={workspaceUrl} className="rh-btn rh-btn-primary !px-3.5 !py-2 text-[13px] sm:text-[13.5px]">
+              {user ? "Open Workspace" : "Sign In"} <IconArrow className="w-4 h-4" />
             </Link>
           </div>
         </div>
