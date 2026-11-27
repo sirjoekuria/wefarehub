@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Ctx } from "./ctx";
 import { Spinner, EmptyState, Modal, Field, ErrorNote, StatusPill } from "@/components/rh-ui";
-import { IconPlus, IconLink, IconStages, IconX, IconCheck } from "@/components/icons";
+import { IconPlus, IconLink, IconStages, IconX, IconCheck, IconSearch } from "@/components/icons";
 import { StationDetail } from "./StationDetail";
 
 type Station = {
@@ -37,6 +37,7 @@ export function Stations({
 
   // ── New: selected station for drill-down view ──
   const [selectedStation, setSelectedStation] = useState<Station | null>(null);
+  const [search, setSearch] = useState("");
 
   const load = () => {
     fetch(`/api/stations?orgId=${org.id}`)
@@ -175,26 +176,74 @@ export function Stations({
 
   return (
     <div className="w-full space-y-5">
-      <div className="flex items-center">
-        <div className="text-[13px] text-[var(--ink-soft)] font-semibold">
+      {/* ── Header: info text + search bar + New station button ── */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="text-[13px] text-[var(--ink-soft)] font-semibold flex-1 min-w-0">
           Every station belongs to this association only. A station can have at most <b>one active chairperson</b> (enforced in the database).
         </div>
-        <div className="flex-1" />
-        {isOfficer ? (
-          <button className="rh-btn rh-btn-primary" onClick={() => { setCreateOpen(true); setError(""); }}>
-            <IconPlus className="w-4 h-4" /> New station
-          </button>
-        ) : null}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Search input */}
+          <div className="relative">
+            <IconSearch className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              className="pl-9 pr-8 py-2 rounded-xl border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--org-primary,#1d4ed8)] focus:border-transparent shadow-xs w-[220px] sm:w-[260px] transition-all"
+              placeholder="Search pickup station…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search pickup stations"
+            />
+            {search ? (
+              <button
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+              >
+                <IconX className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
+          </div>
+          {isOfficer ? (
+            <button className="rh-btn rh-btn-primary shrink-0" onClick={() => { setCreateOpen(true); setError(""); }}>
+              <IconPlus className="w-4 h-4" /> New station
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      {rows.length === 0 ? (
-        <div className="rh-card"><EmptyState title="No stations yet" /></div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {rows.map((s) => {
-            const inv = invites[s.id];
-            const active = inv && !inv.isRevoked && new Date(inv.expiresAt) > new Date();
-            return (
+      {/* Filtered station grid */}
+      {(() => {
+        const term = search.trim().toLowerCase();
+        const filtered = term
+          ? rows.filter(
+              (s) =>
+                s.name.toLowerCase().includes(term) ||
+                s.code.toLowerCase().includes(term) ||
+                (s.location ?? "").toLowerCase().includes(term)
+            )
+          : rows;
+
+        if (filtered.length === 0) {
+          return (
+            <div className="rh-card">
+              {term ? (
+                <EmptyState
+                  title={`No stations match "${search}"`}
+                  body="Try a different station name, code, or location."
+                />
+              ) : (
+                <EmptyState title="No stations yet" />
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {filtered.map((s) => {
+              const inv = invites[s.id];
+              const active = inv && !inv.isRevoked && new Date(inv.expiresAt) > new Date();
+              return (
               <div key={s.id} className="rh-card p-5 flex flex-col gap-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -255,10 +304,11 @@ export function Stations({
                   Open Station
                 </button>
               </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {error ? <ErrorNote msg={error} /> : null}
 
