@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
-import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDate, fmtDateTime, Avatar } from "@/components/rh-ui";
+import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDate, fmtDateTime, Avatar, PhoneLink, MailLink } from "@/components/rh-ui";
 import { IconSearch, IconCard, IconTransfer, IconDownload, IconX, IconStages, IconPlus, IconLink, IconCheck } from "@/components/icons";
 
 type Member = {
@@ -268,7 +268,7 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
                     </div>
                   </td>
                   {!isChair ? <td className="text-[var(--ink-soft)]">{m.stationName}</td> : null}
-                  <td className="font-mono text-[12px]">{m.phone ?? "—"}</td>
+                  <td className="font-mono text-[12px]"><PhoneLink phone={m.phone} /></td>
                   <td><StatusPill status={m.status} /></td>
                   <td className="text-[var(--ink-soft)] text-[12.5px]">{fmtDate(m.registrationDate)}</td>
                   <td className="text-right whitespace-nowrap">
@@ -525,11 +525,19 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
   );
 }
 
-function KV({ k, v }: { k: string; v: string }) {
+function KV({ k, v }: { k: string; v: React.ReactNode }) {
+  let content = v;
+  if (typeof v === "string" && v && v !== "—") {
+    if (k.toLowerCase().includes("phone")) {
+      content = <PhoneLink phone={v} className="text-[var(--pine-deep)] font-mono font-bold" />;
+    } else if (k.toLowerCase().includes("email")) {
+      content = <MailLink email={v} className="text-[var(--pine-deep)] font-bold" />;
+    }
+  }
   return (
     <div>
       <div className="rh-label !text-[10px]">{k}</div>
-      <div className="font-bold mt-0.5">{v}</div>
+      <div className="font-bold mt-0.5">{content}</div>
     </div>
   );
 }

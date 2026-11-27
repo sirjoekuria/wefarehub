@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./ctx";
-import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDateTime } from "@/components/rh-ui";
+import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDateTime, PhoneLink, MailLink } from "@/components/rh-ui";
 import { IconCheck, IconX, IconInbox, IconFlow } from "@/components/icons";
 
 type App = {
@@ -124,7 +124,7 @@ export function Applications({ org, isChair, isOfficer, stationFilter, refreshKe
                     <div className="text-[11.5px] text-[var(--ink-faint)] font-semibold">{a.area ?? ""}</div>
                   </td>
                   <td className="text-[var(--ink-soft)]">{a.stationName}</td>
-                  <td className="font-mono text-[12px]">{a.phone ?? "—"}</td>
+                  <td className="font-mono text-[12px]"><PhoneLink phone={a.phone} /></td>
                   <td><StatusPill status={a.status} /></td>
                   <td className="text-[12.5px] text-[var(--ink-soft)] max-w-[220px]">
                     {a.status === "recommended" ? (
@@ -316,10 +316,18 @@ export function Applications({ org, isChair, isOfficer, stationFilter, refreshKe
 }
 
 function Detail({ label, value }: { label: string; value: string | null | undefined }) {
+  let content: React.ReactNode = value ?? "—";
+  if (value && value !== "—") {
+    if (label.toLowerCase().includes("phone")) {
+      content = <PhoneLink phone={value} className="text-[var(--pine-deep)] font-mono font-bold" />;
+    } else if (label.toLowerCase().includes("email")) {
+      content = <MailLink email={value} className="text-[var(--pine-deep)] font-bold" />;
+    }
+  }
   return (
     <div className="flex justify-between gap-3 text-[13px]">
       <span className="text-[var(--ink-faint)] font-semibold">{label}</span>
-      <span className="font-bold text-right">{value ?? "—"}</span>
+      <span className="font-bold text-right">{content}</span>
     </div>
   );
 }

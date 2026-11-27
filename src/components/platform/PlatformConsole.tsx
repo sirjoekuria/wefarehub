@@ -248,9 +248,9 @@ export function PlatformConsole({ role }: { role: string }) {
                   <StatCard
                     label="Members · Stations"
                     value={
-                      <span className="inline-flex items-center gap-2.5">
+                      <span className="inline-flex items-center leading-none gap-3">
                         <span>{data?.stats?.totalMembers ?? 0}</span>
-                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--ink-faint)] opacity-50 shrink-0" />
+                        <span className="w-[5px] h-[5px] rounded-full bg-[var(--ink-faint)] opacity-60 shrink-0 self-center" />
                         <span>{data?.stats?.totalStations ?? 0}</span>
                       </span>
                     }

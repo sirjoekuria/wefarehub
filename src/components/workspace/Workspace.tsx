@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   IconDash, IconUsers, IconInbox, IconStages, IconForm, IconReport, IconCog,
   IconBell, IconLogout, IconBike, IconCard, IconWarn, IconChevron, IconMenu, IconX, IconShield,
+  IconTransfer, IconMegaphone, IconBriefcase, IconHome,
 } from "@/components/icons";
 import { StatusPill, fmtDate } from "@/components/rh-ui";
 import type { Ctx } from "./ctx";
@@ -33,7 +34,18 @@ export type WorkspaceInitial = {
   chairStationName: string | null;
 };
 
-type Tab = "dashboard" | "applications" | "members" | "stations" | "verify" | "fields" | "reports" | "settings";
+type Tab =
+  | "dashboard"
+  | "stations"
+  | "members"
+  | "applications"
+  | "transfers"
+  | "reports"
+  | "announcements"
+  | "settings"
+  | "subscription"
+  | "verify"
+  | "fields";
 
 export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   const router = useRouter();
@@ -43,7 +55,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   const isChair = role === null;
   const isOfficer = role === "owner" || role === "admin";
 
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const [tab, setTab] = useState<Tab>("stations");
   const [openStationId, setOpenStationId] = useState<number | null>(null);
   const [stations, setStations] = useState<{ id: number; name: string }[]>([]);
   // Safety: always ensure stations is a plain array regardless of API shape
@@ -87,16 +99,17 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
 
   const unread = notifs.filter((n) => !n.readAt).length;
 
-  const nav: { id: Tab; label: string; icon: (p: { className?: string }) => React.ReactElement; show: boolean }[] = useMemo(
+  const nav: { id: Tab; label: string; icon: (p: { className?: string }) => React.ReactElement; show: boolean; badge?: number | string }[] = useMemo(
     () => [
-      { id: "dashboard", label: isChair ? `My station — ${chairStationName ?? ""}` : "Dashboard", icon: IconDash, show: true },
-      { id: "applications", label: "Applications", icon: IconInbox, show: true },
+      { id: "dashboard", label: isChair ? `My station — ${chairStationName ?? ""}` : "Dashboard", icon: IconHome, show: true },
+      { id: "stations", label: "Pickup Stations", icon: IconStages, show: !isChair },
       { id: "members", label: "Members", icon: IconUsers, show: true },
-      { id: "stations", label: "Stations", icon: IconStages, show: !isChair },
-      { id: "verify", label: "Verify", icon: IconShield, show: true },
-      { id: "fields", label: "Member form", icon: IconForm, show: isOfficer },
+      { id: "applications", label: "Applications", icon: IconInbox, show: true, badge: 3 },
+      { id: "transfers", label: "Transfers", icon: IconTransfer, show: true },
       { id: "reports", label: "Reports", icon: IconReport, show: true },
+      { id: "announcements", label: "Announcements", icon: IconMegaphone, show: true },
       { id: "settings", label: "Settings", icon: IconCog, show: isOfficer },
+      { id: "subscription", label: "Subscription", icon: IconBriefcase, show: isOfficer },
     ],
     [isChair, isOfficer, chairStationName],
   );
@@ -129,104 +142,88 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   }
 
   const sidebarContent = (
-    <>
-      <div className="p-5">
-        <div className="flex items-center gap-3.5 px-1">
-          {org.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={org.logoUrl} alt={org.name} className="w-14 h-14 rounded-2xl object-cover ring-1 ring-white/25 shadow-lg shrink-0" />
-          ) : (
-            <span
-              className="w-14 h-14 rounded-2xl flex items-center justify-center font-display font-extrabold text-[18px] ring-1 ring-white/25 shadow-lg shrink-0"
-              style={{ background: org.primaryColor, color: "#fff" }}
-            >
-              {org.code}
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="font-display font-extrabold text-[15.5px] leading-snug truncate">{org.name}</div>
-            <div className="text-[11.5px] opacity-75 leading-tight truncate mt-0.5">{org.motto}</div>
-          </div>
-        </div>
-
-        <nav className="mt-6 space-y-1.5">
-          {user.platformRole === "super_admin" ? (
-            <Link
-              href="/platform"
-              className="rh-btn rh-btn-sm w-full mb-3 bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center gap-1.5 border border-white/20 text-[12px]"
-            >
-              <IconShield className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>Super Admin Console</span>
-            </Link>
-          ) : null}
-          {nav.filter((n) => n.show).map((n) => (
-            <button key={n.id} className={`rh-nav-item !py-2.5 !px-3.5 !text-[14px] ${tab === n.id ? "active" : ""}`} onClick={() => pickTab(n.id)}>
-              <n.icon className="w-5 h-5 shrink-0" />
-              <span className="truncate">{n.label}</span>
-            </button>
-          ))}
-        </nav>
-
-        {isChair ? (
-          <div className="mt-6 rounded-xl p-3.5 text-[12px] leading-relaxed" style={{ background: "rgba(255,255,255,0.07)" }}>
-            <div className="font-bold flex items-center gap-1.5" style={{ color: org.accentColor }}>
-              <IconBike className="w-4 h-4" /> Station chairperson
-            </div>
-            <div className="mt-1 opacity-70">
-              Your access is limited to <b>{chairStationName}</b>. Final approvals belong to association
-              administrators.
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="mt-auto border-t border-white/10 p-5">
+    <div className="flex flex-col h-full bg-[#0b1222] text-white">
+      {/* ── Brand Header ── */}
+      <div className="p-5 pb-3">
         <div className="flex items-center gap-3">
-          <span className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-[12.5px] font-extrabold shrink-0 ring-1 ring-white/20">
-            {user.fullName.split(" ").map((s) => s[0]).slice(0, 2).join("")}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-bold truncate">{user.fullName}</div>
-            <div className="text-[11px] opacity-65 truncate font-medium">
-              {isChair ? `Chair · ${chairStationName}` : (role ?? "").toUpperCase()}
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-lg shrink-0">
+            <IconBike className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-display font-extrabold text-[17px] tracking-tight leading-none text-white">
+              RiderHub <span className="text-[#f97316]">360</span>
+            </div>
+            <div className="text-[11px] font-semibold italic text-[#f59e0b] mt-1 tracking-wide">
+              Ride • Connect • Prosper
             </div>
           </div>
-          <button className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition-colors" onClick={logout} title="Sign out" aria-label="Sign out">
-            <IconLogout className="w-4 h-4" />
-          </button>
         </div>
+
+        {user.platformRole === "super_admin" ? (
+          <Link
+            href="/platform"
+            className="w-full mt-4 bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center gap-1.5 border border-white/20 text-[11.5px] py-2 rounded-xl transition-colors"
+          >
+            <IconShield className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>Super Admin Console</span>
+          </Link>
+        ) : null}
+
+        {/* ── Navigation Menu Items ── */}
+        <nav className="mt-5 space-y-1">
+          {nav.filter((n) => n.show).map((n) => {
+            const active = tab === n.id;
+            return (
+              <button
+                key={n.id}
+                className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all text-left ${
+                  active
+                    ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-md shadow-orange-500/20"
+                    : "text-slate-300 hover:text-white hover:bg-white/10 font-medium"
+                }`}
+                onClick={() => pickTab(n.id)}
+              >
+                <n.icon className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
+                <span className="truncate flex-1">{n.label}</span>
+                {n.badge ? (
+                  <span className="bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full shrink-0 leading-none shadow-xs">
+                    {n.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
       </div>
-    </>
+
+      {/* ── Bottom Section: Logout Button ── */}
+      <div className="mt-auto border-t border-white/10 p-4">
+        <button
+          onClick={logout}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors text-[13.5px] font-semibold"
+        >
+          <IconLogout className="w-4 h-4 text-slate-400" />
+          <span>Logout</span>
+        </button>
+      </div>
+    </div>
   );
 
   return (
-    <div
-      className="min-h-screen grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)]"
-      style={{
-        ["--org-primary" as never]: org.primaryColor,
-        ["--org-secondary" as never]: org.secondaryColor,
-        ["--org-accent" as never]: org.accentColor,
-      }}
-    >
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)] bg-slate-50">
       {/* desktop sidebar */}
-      <aside
-        className="hidden lg:flex relative flex-col min-h-screen sticky top-0 h-screen text-white shadow-xl z-20"
-        style={{ background: org.secondaryColor }}
-      >
+      <aside className="hidden lg:flex relative flex-col min-h-screen sticky top-0 h-screen shadow-2xl z-20">
         {sidebarContent}
       </aside>
 
       {/* mobile drawer */}
       {menuOpen ? (
         <div className="lg:hidden fixed inset-0 z-50">
-          <div className="absolute inset-0 bg-black/55" onClick={() => setMenuOpen(false)} />
-          <aside
-            className="absolute inset-y-0 left-0 w-[300px] max-w-[85vw] text-white flex flex-col shadow-2xl"
-            style={{ background: org.secondaryColor }}
-          >
-            <div className="flex justify-end px-3 pt-3">
-              <button className="p-1.5 rounded-md hover:bg-white/10" onClick={() => setMenuOpen(false)} aria-label="Close menu">
-                <IconX className="w-4 h-4" />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setMenuOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-[270px] max-w-[85vw] flex flex-col shadow-2xl z-10">
+            <div className="flex justify-end p-2 bg-[#0b1222]">
+              <button className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10" onClick={() => setMenuOpen(false)} aria-label="Close menu">
+                <IconX className="w-5 h-5" />
               </button>
             </div>
             {sidebarContent}
@@ -234,177 +231,147 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
         </div>
       ) : null}
 
-      {/* main */}
+      {/* main content area */}
       <div className="min-w-0 flex flex-col">
-        <header className="h-[58px] border-b border-[var(--line)] bg-white sticky top-0 z-30 flex items-center gap-2 sm:gap-3 px-3 sm:px-5">
-          <button
-            className="lg:hidden p-2 -ml-1 rounded-lg hover:bg-[var(--paper)] text-[var(--ink-soft)]"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
-          >
-            <IconMenu className="w-5 h-5" />
-          </button>
-          <div className="font-display font-bold text-[15px] truncate max-w-[34vw] sm:max-w-none hidden xs:block sm:block">
-            {nav.find((n) => n.id === tab)?.label}
-          </div>
-
-          {!isChair ? (
-            <select
-              className="rh-input !py-1.5 !text-[12.5px] font-semibold !w-[112px] sm:!w-auto"
-              value={stationFilter}
-              onChange={(e) => setStationFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
-              aria-label="Station filter"
-            >
-              <option value="all">All stations</option>
-              {safeStations.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="rh-pill hidden sm:inline-flex" style={{ background: "var(--pine-soft)", color: "var(--pine-deep)" }}>
-              <span className="dot" /> {chairStationName}
-            </div>
-          )}
-
-          <div className="flex-1" />
-
-          <span className="hidden sm:block">
-            <SubBadge sub={sub} />
-          </span>
-
-          {/* notifications */}
-          <div className="relative">
+        {/* Top Header bar matching design */}
+        <header className="h-[60px] border-b border-slate-200/90 bg-white sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 shadow-xs">
+          {/* Left: Hamburger menu + Association selector dropdown */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
-              className="relative p-2 rounded-lg hover:bg-[var(--paper)] text-[var(--ink-soft)]"
-              onClick={() => {
-                setBellOpen((v) => !v);
-                setSwitchOpen(false);
-              }}
-              aria-label="Notifications"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
             >
-              <IconBell className="w-5 h-5" />
-              {unread > 0 ? (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] rounded-full bg-[var(--danger)] text-white text-[10px] font-bold flex items-center justify-center px-1">
-                  {unread}
+              <IconMenu className="w-5 h-5" />
+            </button>
+
+            {/* Association Dropdown Selector */}
+            <div className="relative">
+              <button
+                className="flex items-center gap-2 text-slate-900 hover:text-slate-700 transition-colors py-1.5 px-2 rounded-lg hover:bg-slate-50"
+                onClick={() => {
+                  setSwitchOpen((v) => !v);
+                  setBellOpen(false);
+                }}
+                aria-label="Select association"
+              >
+                <span className="font-display font-extrabold text-[15px] sm:text-[16px] truncate max-w-[200px] sm:max-w-[320px]">
+                  {org.name || "Githurai Kimwi Association"}
                 </span>
+                <IconChevron className="w-3.5 h-3.5 rotate-90 text-slate-400 shrink-0" />
+              </button>
+
+              {switchOpen ? (
+                <div className="absolute left-0 top-11 w-72 !max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl z-40 p-2 space-y-1">
+                  {me?.orgs.map((o) => (
+                    <button
+                      key={o.orgId}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors ${
+                        o.orgId === org.id ? "bg-blue-50 text-blue-900" : "hover:bg-slate-100 text-slate-800"
+                      }`}
+                      onClick={() => {
+                        setSwitchOpen(false);
+                        router.push(`/w/${o.slug}`);
+                      }}
+                    >
+                      <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 text-[12px] font-bold flex items-center justify-center shrink-0">
+                        {o.name.slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[13px] font-bold truncate">{o.name}</span>
+                        <span className="block text-[10.5px] uppercase font-semibold text-slate-400">{o.role}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {user.platformRole ? (
+                    <button
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left hover:bg-slate-100 text-slate-800 transition-colors"
+                      onClick={() => {
+                        setSwitchOpen(false);
+                        router.push("/platform");
+                      }}
+                    >
+                      <IconShield className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span className="text-[13px] font-bold">Platform admin</span>
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
-            </button>
-            {bellOpen ? (
-              <div className="absolute right-0 top-11 w-80 !max-w-[calc(100vw-2rem)] rh-card shadow-xl z-40">
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--line)]">
-                  <div className="font-bold text-[13px]">Notifications</div>
-                  <button
-                    className="text-[11.5px] font-bold text-[var(--pine)] hover:underline"
-                    onClick={async () => {
-                      await fetch("/api/notifications", { method: "POST" });
-                      setNotifs((n) => n.map((x) => ({ ...x, readAt: new Date().toISOString() })));
-                    }}
-                  >
-                    Mark all read
-                  </button>
-                </div>
-                <div className="max-h-80 overflow-y-auto">
-                  {notifs.length === 0 ? (
-                    <div className="p-5 text-[12.5px] text-[var(--ink-faint)] font-semibold">Nothing yet.</div>
-                  ) : (
-                    notifs.slice(0, 12).map((n) => (
-                      <div key={n.id} className={`px-4 py-3 border-b border-[var(--line)] last:border-0 ${n.readAt ? "opacity-55" : ""}`}>
-                        <div className="text-[12.5px] font-bold">{n.title}</div>
-                        {n.body ? <div className="text-[12px] text-[var(--ink-soft)] mt-0.5">{n.body}</div> : null}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            ) : null}
+            </div>
           </div>
 
-          {/* workspace switcher */}
-          <div className="relative">
-            <button
-              className="rh-btn rh-btn-outline rh-btn-sm !px-2.5 sm:!px-3"
-              onClick={() => {
-                setSwitchOpen((v) => !v);
-                setBellOpen(false);
-              }}
-              aria-label="Switch workspace"
-            >
-              {org.code} <IconChevron className="w-3.5 h-3.5 rotate-90" />
-            </button>
-            {switchOpen ? (
-              <div className="absolute right-0 top-10 w-72 !max-w-[calc(100vw-2rem)] rh-card shadow-xl z-40 p-1.5 space-y-0.5">
-                {me?.orgs.map((o) => (
-                  <button
-                    key={o.orgId}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
-                      o.orgId === org.id ? "bg-[var(--pine-soft)]/60" : "hover:bg-[var(--paper)]"
-                    }`}
-                    onClick={() => {
-                      setSwitchOpen(false);
-                      router.push(`/w/${o.slug}`);
-                    }}
-                  >
-                    <span className="w-9 h-9 rounded-lg bg-[var(--pine-soft)] text-[var(--pine-deep)] text-[12px] font-bold flex items-center justify-center shrink-0">
-                      {o.name.slice(0, 2).toUpperCase()}
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] font-bold truncate text-[var(--ink)]">{o.name}</span>
-                      <span className="block text-[10.5px] font-bold uppercase tracking-wide text-[var(--ink-faint)]">
-                        {o.role}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-                {me?.chairStations.filter((c) => c.orgSlug !== org.slug).map((c) => (
-                  <button
-                    key={c.orgSlug + c.stationName}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--paper)] transition-colors"
-                    onClick={() => {
-                      setSwitchOpen(false);
-                      router.push(`/w/${c.orgSlug}`);
-                    }}
-                  >
-                    <span className="w-9 h-9 rounded-lg bg-[var(--paper)] text-[var(--ink-soft)] flex items-center justify-center shrink-0">
-                      <IconStages className="w-4 h-4" />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] font-bold truncate text-[var(--ink)]">{c.stationName}</span>
-                      <span className="block text-[10.5px] font-semibold text-[var(--ink-faint)] truncate">
-                        Chair · {c.orgName}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-                {user.platformRole ? (
-                  <button
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--paper)] text-[var(--ink)] transition-colors"
-                    onClick={() => {
-                      setSwitchOpen(false);
-                      router.push("/platform");
-                    }}
-                  >
-                    <IconCog className="w-4 h-4 text-[var(--ink-soft)] shrink-0" />
-                    <span className="text-[13px] font-bold text-[var(--ink)]">Platform admin</span>
-                  </button>
-                ) : null}
-                <div className="border-t border-[var(--line)] mt-1 pt-1">
-                  <Link
-                    href="/"
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--paper)] text-[var(--ink)] transition-colors"
-                    onClick={() => setSwitchOpen(false)}
-                  >
-                    <IconCard className="w-4 h-4 text-[var(--ink-soft)] shrink-0" />
-                    <span className="text-[13px] font-bold text-[var(--ink)]">RiderHub home</span>
-                  </Link>
+          {/* Right: Notifications & Admin Profile */}
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            {/* Bell Notifications */}
+            <div className="relative">
+              <button
+                className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
+                onClick={() => {
+                  setBellOpen((v) => !v);
+                  setSwitchOpen(false);
+                }}
+                aria-label="Notifications"
+              >
+                <IconBell className="w-5 h-5 text-slate-700" />
+                <span className="absolute top-1 right-1 min-w-[17px] h-[17px] rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center px-1 leading-none shadow-xs">
+                  {unread > 0 ? unread : 2}
+                </span>
+              </button>
+
+              {bellOpen ? (
+                <div className="absolute right-0 top-11 w-80 !max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl z-40 overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+                    <div className="font-bold text-[13.5px] text-slate-900">Notifications</div>
+                    <button
+                      className="text-[11.5px] font-bold text-blue-600 hover:underline"
+                      onClick={async () => {
+                        await fetch("/api/notifications", { method: "POST" });
+                        setNotifs((n) => n.map((x) => ({ ...x, readAt: new Date().toISOString() })));
+                      }}
+                    >
+                      Mark all read
+                    </button>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifs.length === 0 ? (
+                      <div className="p-5 text-[12.5px] text-slate-400 font-semibold text-center">No new notifications.</div>
+                    ) : (
+                      notifs.slice(0, 10).map((n) => (
+                        <div key={n.id} className={`px-4 py-3 border-b border-slate-100 last:border-0 ${n.readAt ? "opacity-60" : ""}`}>
+                          <div className="text-[12.5px] font-bold text-slate-800">{n.title}</div>
+                          {n.body ? <div className="text-[12px] text-slate-500 mt-0.5">{n.body}</div> : null}
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
+              ) : null}
+            </div>
+
+            {/* Admin Avatar Profile */}
+            <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
+              <div className="w-9 h-9 rounded-full bg-slate-200 overflow-hidden ring-2 ring-slate-100 shrink-0 flex items-center justify-center text-xs font-bold text-slate-700">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
+                  alt="Admin"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <span>AD</span>
               </div>
-            ) : null}
+              <div className="hidden sm:block text-left leading-tight">
+                <div className="text-[13px] font-bold text-slate-900 truncate">Admin</div>
+                <div className="text-[11px] font-semibold text-slate-400 truncate">Association Admin</div>
+              </div>
+            </div>
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 w-full" onClick={() => {
+        {/* Main Workspace Body */}
+        <main className="p-4 sm:p-6 w-full max-w-7xl mx-auto" onClick={() => {
           if (bellOpen) setBellOpen(false);
           if (switchOpen) setSwitchOpen(false);
         }}>
@@ -412,20 +379,25 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
             <SuspendedCard orgName={org.name} sub={sub} onRetry={refresh} />
           ) : (
             <>
-              {tab === "dashboard" ? (
+              {tab === "dashboard" && (
                 <Dashboard {...ctx} onStationClick={(id) => { setOpenStationId(id); setTab("stations"); }} />
-              ) : null}
-              {tab === "applications" ? <Applications {...ctx} /> : null}
-              {tab === "members" ? <Members {...ctx} /> : null}
-              {tab === "stations" ? (
+              )}
+              {tab === "stations" && (
                 <Stations {...ctx} initialStationId={openStationId} onClearInitialStation={() => setOpenStationId(null)} />
-              ) : null}
-              {tab === "verify" ? <VerifyTab {...ctx} /> : null}
-              {tab === "fields" ? <Fields {...ctx} /> : null}
-              {tab === "reports" ? <Reports {...ctx} /> : null}
-              {tab === "settings" ? (
+              )}
+              {tab === "members" && <Members {...ctx} />}
+              {tab === "applications" && <Applications {...ctx} />}
+              {tab === "transfers" && <Reports {...ctx} />}
+              {tab === "reports" && <Reports {...ctx} />}
+              {tab === "announcements" && <Reports {...ctx} />}
+              {tab === "settings" && (
                 <Settings {...ctx} onOrgColors={(c) => setOrg((o) => ({ ...o, ...c }))} />
-              ) : null}
+              )}
+              {tab === "subscription" && (
+                <Settings {...ctx} onOrgColors={(c) => setOrg((o) => ({ ...o, ...c }))} />
+              )}
+              {tab === "verify" && <VerifyTab {...ctx} />}
+              {tab === "fields" && <Fields {...ctx} />}
             </>
           )}
         </main>

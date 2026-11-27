@@ -261,12 +261,12 @@ export function Officials({
                         <div className="space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
                           <div className="flex items-center gap-1.5">
                             <Mail size={12} className="text-slate-400" />
-                            <span>{official.email}</span>
+                            <a href={`mailto:${official.email}`} className="hover:underline hover:text-emerald-600 cursor-pointer" title={`Email ${official.email}`}>{official.email}</a>
                           </div>
                           {official.phone && (
                             <div className="flex items-center gap-1.5">
                               <Phone size={12} className="text-slate-400" />
-                              <span className="font-mono">{official.phone}</span>
+                              <a href={`tel:${official.phone.replace(/[^\d+]/g, '')}`} className="font-mono hover:underline hover:text-emerald-600 cursor-pointer" title={`Call ${official.phone}`}>{official.phone}</a>
                             </div>
                           )}
                         </div>

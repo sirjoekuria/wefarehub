@@ -39,6 +39,51 @@ export function StatCard({
   );
 }
 
+export function PhoneLink({
+  phone,
+  className,
+  children,
+}: {
+  phone?: string | null;
+  className?: string;
+  children?: ReactNode;
+}) {
+  if (!phone) return <span className={className}>—</span>;
+  const clean = phone.replace(/[^\d+]/g, "");
+  return (
+    <a
+      href={`tel:${clean}`}
+      className={`hover:underline hover:text-[var(--pine)] transition-colors cursor-pointer ${className ?? ""}`}
+      onClick={(e) => e.stopPropagation()}
+      title={`Call ${phone}`}
+    >
+      {children ?? phone}
+    </a>
+  );
+}
+
+export function MailLink({
+  email,
+  className,
+  children,
+}: {
+  email?: string | null;
+  className?: string;
+  children?: ReactNode;
+}) {
+  if (!email) return <span className={className}>—</span>;
+  return (
+    <a
+      href={`mailto:${email}`}
+      className={`hover:underline hover:text-[var(--pine)] transition-colors cursor-pointer ${className ?? ""}`}
+      onClick={(e) => e.stopPropagation()}
+      title={`Email ${email}`}
+    >
+      {children ?? email}
+    </a>
+  );
+}
+
 const STATUS_STYLE: Record<string, { bg: string; color: string; label?: string }> = {
   submitted: { bg: "var(--info-soft)", color: "var(--info)" },
   chairperson_review: { bg: "var(--info-soft)", color: "var(--info)", label: "Chair review" },

@@ -154,7 +154,15 @@ function CaseCard({ wCase, onClose }: { wCase: WelfareCase; onClose: () => void 
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#edf4e6] text-[10px] font-bold text-[#6a8858]"><UserRound size={16} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-[#3c5234]">{wCase.member_name}</p>
-            <p className="text-[9px] text-[#91a080]">QR {wCase.member_qr} · {'0' + (wCase.member_phone || '').slice(3)} · {wCase.pickup_name} ({wCase.pickup_code})</p>
+            <p className="text-[9px] text-[#91a080]">
+              QR {wCase.member_qr} ·{" "}
+              {wCase.member_phone ? (
+                <a href={`tel:${wCase.member_phone.replace(/[^\d+]/g, '')}`} className="hover:underline hover:text-emerald-700 font-mono" title={`Call ${'0' + wCase.member_phone.slice(3)}`}>
+                  {'0' + wCase.member_phone.slice(3)}
+                </a>
+              ) : "—"}{" "}
+              · {wCase.pickup_name} ({wCase.pickup_code})
+            </p>
             {wCase.description && <p className="mt-1.5 text-[10px] italic text-[#7a8d6c]">{wCase.description}</p>}
           </div>
         </div>

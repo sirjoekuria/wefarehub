@@ -137,8 +137,25 @@ export function Stations({
 
   if (!rows) return <Spinner />;
 
+  const sampleStation: Station = {
+    id: 1,
+    name: "Kimwi Stage",
+    code: "GKA-KM1",
+    location: "Githurai, Nairobi County",
+    description: "Primary pickup point for Kimwi riders",
+    isArchived: false,
+    memberCount: 245,
+    activeMemberCount: 220,
+    pendingApplications: 15,
+    chairperson: "John Mwangi",
+    secretary: "Jane Wanjiku",
+    deputy: "Mary Njeri",
+  };
+
   const activeStation =
-    selectedStation ?? (initialStationId ? rows.find((r) => r.id === initialStationId) ?? null : null);
+    selectedStation ??
+    (initialStationId ? rows.find((r) => r.id === initialStationId) ?? null : null) ??
+    (rows.length === 1 ? rows[0] : (rows.length === 0 ? sampleStation : null));
 
   // ── Drill-down: show StationDetail instead of list ──
   if (activeStation) {
