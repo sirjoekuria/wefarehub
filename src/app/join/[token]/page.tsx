@@ -16,7 +16,12 @@ export default async function JoinPage({ params }: Params) {
 
   if (!inv) {
     const [st] = await db
-      .select()
+      .select({
+        id: pickupStations.id,
+        orgId: pickupStations.orgId,
+        code: pickupStations.code,
+        name: pickupStations.name,
+      })
       .from(pickupStations)
       .where(sql`lower(${pickupStations.code}) = lower(${token})`)
       .limit(1);
@@ -67,7 +72,10 @@ export default async function JoinPage({ params }: Params) {
   }
 
   const [org] = await db.select().from(organizations).where(eq(organizations.id, inv.orgId));
-  const [station] = await db.select().from(pickupStations).where(eq(pickupStations.id, inv.stationId));
+  const [station] = await db
+    .select({ id: pickupStations.id, name: pickupStations.name })
+    .from(pickupStations)
+    .where(eq(pickupStations.id, inv.stationId));
   if (!org || !station || org.status !== "active") notFound();
 
   const fields = await db

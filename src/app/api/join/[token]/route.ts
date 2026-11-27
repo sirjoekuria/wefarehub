@@ -26,7 +26,11 @@ export async function POST(req: Request, { params }: Params) {
 
     if (!inv) {
       const [st] = await db
-        .select()
+        .select({
+          id: pickupStations.id,
+          orgId: pickupStations.orgId,
+          code: pickupStations.code,
+        })
         .from(pickupStations)
         .where(sql`lower(${pickupStations.code}) = lower(${token})`)
         .limit(1);
@@ -66,7 +70,10 @@ export async function POST(req: Request, { params }: Params) {
       throw new HttpError(410, "This registration link is not available.");
 
     const [org] = await db.select().from(organizations).where(eq(organizations.id, inv.orgId));
-    const [station] = await db.select().from(pickupStations).where(eq(pickupStations.id, inv.stationId));
+    const [station] = await db
+      .select({ id: pickupStations.id, orgId: pickupStations.orgId, name: pickupStations.name })
+      .from(pickupStations)
+      .where(eq(pickupStations.id, inv.stationId));
     if (!org || !station || station.orgId !== org.id || org.status !== "active")
       throw new HttpError(410, "This registration link is not available.");
 
