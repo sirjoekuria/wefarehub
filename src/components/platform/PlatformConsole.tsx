@@ -41,6 +41,9 @@ export function PlatformConsole({ role }: { role: string }) {
   const [planEdit, setPlanEdit] = useState<Overview["plans"][number] | null>(null);
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
 
+  const workspaceSlug = data?.orgs?.[0]?.slug || "githurai-kimwi-association";
+  const workspaceHref = `/w/${workspaceSlug}`;
+
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/platform/overview", {
@@ -146,9 +149,9 @@ export function PlatformConsole({ role }: { role: string }) {
             </button>
           ))}
           <div className="pt-3 mt-3 border-t border-white/10">
-            <Link href="/" className="rh-nav-item !py-2.5 !px-3.5 !text-[14px]">
+            <Link href={workspaceHref} className="rh-nav-item !py-2.5 !px-3.5 !text-[14px]">
               <IconChevron className="w-4 h-4 rotate-180 shrink-0" />
-              <span>Back to System</span>
+              <span>Back to Workspace</span>
             </Link>
           </div>
         </nav>
@@ -166,8 +169,8 @@ export function PlatformConsole({ role }: { role: string }) {
             {tab === "overview" ? "Platform overview" : tab === "welfare" ? "Welfare Contribution Register" : tab === "plans" ? "Plans & pricing" : "Platform audit"}
           </div>
           <div className="flex-1" />
-          <Link href="/" className="rh-btn rh-btn-outline rh-btn-sm">
-            ← Back to System
+          <Link href={workspaceHref} className="rh-btn rh-btn-outline rh-btn-sm">
+            ← Back to Workspace
           </Link>
           {!isSuper ? (
             <span className="rh-pill hidden sm:inline-flex" style={{ background: "var(--amber-soft)", color: "#8a6400" }}>

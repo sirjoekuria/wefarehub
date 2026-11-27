@@ -209,7 +209,7 @@ function RegisterContent() {
             href="/"
             className="text-[13px] text-slate-600 hover:text-slate-900 font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-all"
           >
-            ← Back to System
+            ← Home
           </Link>
           <span className="text-[13px] text-slate-500 hidden md:inline">Already registered?</span>
           <Link

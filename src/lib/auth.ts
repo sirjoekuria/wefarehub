@@ -6,6 +6,21 @@ export class ApiError extends Error { constructor(message: string, public status
 export const isDemo = isDemoMode;
 
 export async function requireUser(req: Request): Promise<SessionUser> {
+  // 1. Check RiderHub 360 session cookie (HMAC stateless token across devices and refreshes)
+  try {
+    const { getSessionUser } = await import('./authz');
+    const rhUser = await getSessionUser();
+    if (rhUser) {
+      return {
+        email: rhUser.email,
+        name: rhUser.fullName || 'Administrator',
+        demo: false,
+      };
+    }
+  } catch {
+    // Continue to Bearer or demo fallback
+  }
+
   const auth = req.headers.get('authorization');
   if (auth?.startsWith('Bearer ')) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -97,16 +97,31 @@ export default async function Landing() {
             two-stage approval and digital member cards — now integrated with the Stanriders Welfare Contribution Register inside the Super Admin panel.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/register" className="rh-btn rh-btn-primary text-[14.5px]">
-              Register Your Association <IconArrow className="w-4 h-4" />
-            </Link>
-            <Link href="/login" className="rh-btn rh-btn-outline text-[14.5px]">
-              Sign In to Workspace
-            </Link>
-            {isSuperAdmin && (
-              <Link href="/welfare" className="rh-btn rh-btn-ghost text-[14.5px]">
-                Welfare Contribution Register
-              </Link>
+            {user ? (
+              <>
+                <Link href={workspaceUrl} className="rh-btn rh-btn-primary text-[14.5px]">
+                  {isSuperAdmin ? "Open Workspace" : "Open Workspace"} <IconArrow className="w-4 h-4" />
+                </Link>
+                {isSuperAdmin ? (
+                  <>
+                    <Link href="/platform" className="rh-btn rh-btn-outline text-[14.5px]">
+                      Super Admin Console
+                    </Link>
+                    <Link href="/welfare" className="rh-btn rh-btn-ghost text-[14.5px]">
+                      Welfare Contribution Register
+                    </Link>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Link href="/register" className="rh-btn rh-btn-primary text-[14.5px]">
+                  Register Your Association <IconArrow className="w-4 h-4" />
+                </Link>
+                <Link href="/login" className="rh-btn rh-btn-outline text-[14.5px]">
+                  Sign In to Workspace
+                </Link>
+              </>
             )}
           </div>
           <div className="mt-8 flex flex-wrap gap-2 overflow-hidden">

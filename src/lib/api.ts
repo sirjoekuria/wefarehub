@@ -15,20 +15,29 @@ async function local<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 export async function getSession(): Promise<SessionUser | null> {
+  // Check session cookie first (RiderHub 360 / Super Admin stateless cookie)
+  try {
+    const data = await local<{ user: SessionUser | null }>('/api/auth/session');
+    if (data?.user) return data.user;
+  } catch {}
+
   if (isSupabase) { 
-    const { data, error } = await supabase().auth.getUser(); 
-    if (error || !data.user) return null;
-    const cleanEmail = data.user.email?.toLowerCase() || '';
-    const isSuperAdmin = cleanEmail === 'kuriajoe85@gmail.com';
-    const isApproved = isSuperAdmin || data.user.user_metadata?.approved === true;
-    if (!isApproved) {
-      await supabase().auth.signOut();
-      return null;
-    }
-    const name = data.user.user_metadata?.full_name || 'Administrator';
-    return { email: data.user.email || 'Administrator', name, demo: false }; 
+    try {
+      const { data, error } = await supabase().auth.getUser(); 
+      if (!error && data?.user) {
+        const cleanEmail = data.user.email?.toLowerCase() || '';
+        const isSuperAdmin = cleanEmail === 'kuriajoe85@gmail.com';
+        const isApproved = isSuperAdmin || data.user.user_metadata?.approved === true;
+        if (!isApproved) {
+          await supabase().auth.signOut();
+          return null;
+        }
+        const name = data.user.user_metadata?.full_name || 'Administrator';
+        return { email: data.user.email || 'Administrator', name, demo: false };
+      }
+    } catch {}
   }
-  const data = await local<{ user: SessionUser | null }>('/api/auth/session'); return data.user;
+  return null;
 }
 export async function signIn(email: string, password: string) {
   if (isSupabase) {

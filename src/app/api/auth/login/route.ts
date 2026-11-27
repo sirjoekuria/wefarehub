@@ -136,6 +136,7 @@ export async function POST(req: Request) {
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       maxAge: 30 * 86400,
+      expires: new Date(Date.now() + 30 * 86400 * 1000),
       path: "/",
     });
     return res;

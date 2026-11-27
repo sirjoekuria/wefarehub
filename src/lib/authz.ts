@@ -16,6 +16,7 @@ import {
   auditLogs,
 } from "@/db/rh-schema";
 import { verifyPassword } from "./password";
+import { ensureSeeded } from "./bootstrap";
 
 export const SESSION_COOKIE = "rh360_session";
 
@@ -123,6 +124,7 @@ export async function getDefaultRedirectForUser(
   userId: number,
   platformRole: SessionUser["platformRole"],
 ): Promise<string> {
+  await ensureSeeded();
   const [mems, chairs] = await Promise.all([
     db
       .select({ slug: organizations.slug })
@@ -165,11 +167,13 @@ export async function requirePlatform(min: "support" | "super_admin" = "support"
 }
 
 export async function getOrgBySlug(slug: string) {
+  await ensureSeeded();
   const rows = await db.select().from(organizations).where(eq(organizations.slug, slug));
   return rows[0] ?? null;
 }
 
 export async function getOrgById(id: number) {
+  await ensureSeeded();
   const rows = await db.select().from(organizations).where(eq(organizations.id, id));
   return rows[0] ?? null;
 }
@@ -181,6 +185,7 @@ export async function getOrgById(id: number) {
  *   station belongs to this org. Never taken from the client.
  */
 export async function getAccess(userId: number, orgId: number): Promise<OrgAccess> {
+  await ensureSeeded();
   const [mem, chairs] = await Promise.all([
     db
       .select({ role: organizationMemberships.role })
@@ -208,6 +213,7 @@ export async function getAccess(userId: number, orgId: number): Promise<OrgAcces
 }
 
 export async function requireAccess(userId: number, orgId: number): Promise<OrgAccess> {
+  await ensureSeeded();
   const org = await getOrgById(orgId);
   if (!org) throw new HttpError(404, "Workspace not found.");
   const access = await getAccess(userId, orgId);

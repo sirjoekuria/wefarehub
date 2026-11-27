@@ -34,10 +34,9 @@ const globalForDb = globalThis as typeof globalThis & {
 export const pglite = globalForDb.__arenaPglite ?? createInstance();
 export const db = globalForDb.__arenaDrizzle ?? drizzle(pglite);
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaPglite = pglite;
-  globalForDb.__arenaDrizzle = db;
-}
+// Cache instance across invocations within the same container / process
+globalForDb.__arenaPglite = pglite;
+globalForDb.__arenaDrizzle = db;
 
 let persisting: Promise<void> | null = null;
 let persistQueued = false;
