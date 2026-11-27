@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { IconArrow, IconX, IconWarn, IconCheck } from "@/components/icons";
+import { useRef, useState } from "react";
+import { IconArrow, IconX, IconCheck } from "@/components/icons";
 import { ErrorNote } from "@/components/rh-ui";
 
 type FieldDef = {
@@ -127,6 +127,7 @@ export function JoinForm({
   fields: FieldDef[];
   stationName: string;
 }) {
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [v, setV] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState("");
@@ -136,19 +137,53 @@ export function JoinForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const set = (k: string, val: string) => setV((s) => ({ ...s, [k]: val }));
 
   const idMissing = !photo || !idImage || !id.type || !id.number.trim() || !id.name.trim() || !id.dob || !id.gender;
+  const personalMissing = !v.firstName?.trim() || !v.surname?.trim() || !v.phone?.trim();
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function goToStep(target: 1 | 2 | 3) {
+    setError("");
+    setStep(target);
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function nextFromStep1() {
     if (!photo || !idImage) {
-      setError("Please attach your passport photo and a photo of your ID card or driving licence.");
+      setError("Please attach both your passport photo and a photo of your ID card or driving licence.");
       return;
     }
     if (!id.type || !id.number.trim() || !id.name.trim() || !id.dob || !id.gender) {
-      setError("Please complete all the identity details (ID type, number, full name, date of birth and gender).");
+      setError("Please complete all required identity details (ID type, number, full name, date of birth, and gender).");
+      return;
+    }
+    goToStep(2);
+  }
+
+  function nextFromStep2() {
+    if (!v.firstName?.trim() || !v.surname?.trim() || !v.phone?.trim()) {
+      setError("Please enter your first name, surname, and phone number.");
+      return;
+    }
+    goToStep(3);
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (idMissing) {
+      setError("Please complete Step 1 (Passport Photo & Identity Documents).");
+      setStep(1);
+      return;
+    }
+    if (personalMissing) {
+      setError("Please complete Step 2 (First name, Surname, and Phone number).");
+      setStep(2);
+      return;
+    }
+    if (!consent) {
+      setError("Please accept the data protection consent checkbox before submitting.");
       return;
     }
     setBusy(true);
@@ -214,126 +249,268 @@ export function JoinForm({
     );
   }
 
+  const steps = [
+    { num: 1 as const, title: "Identity & Docs", completed: !idMissing },
+    { num: 2 as const, title: "Personal & Contact", completed: !personalMissing },
+    { num: 3 as const, title: "Bike & Submit", completed: false },
+  ];
+
   return (
-    <form onSubmit={submit} className="mt-5 space-y-6">
-      {/* 1. MANDATORY PHOTO & DOCUMENT VERIFICATION */}
-      <div className="rounded-2xl border-2 border-[var(--line-strong)] p-5 shadow-sm bg-[var(--paper)] space-y-4">
-        <div className="flex items-center gap-2 pb-2 border-b border-[var(--line)]">
-          <span className="w-6 h-6 rounded-full bg-[var(--pine)] text-white text-[12px] font-bold flex items-center justify-center">1</span>
-          <div>
-            <div className="font-display font-bold text-[16px] text-[var(--ink)]">
-              Passport Photo & Identity Documents
-            </div>
-            <div className="text-[12px] text-[var(--ink-soft)]">
-              Both documents are mandatory for verification and digital membership card issuance
+    <form ref={formRef} onSubmit={submit} className="mt-5 space-y-5">
+      {/* ── 3-Step Progress Stepper ── */}
+      <div className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          {steps.map((s, idx) => {
+            const active = step === s.num;
+            const past = step > s.num || (s.completed && step !== s.num);
+            const canClick = s.num < step || (s.num === 2 && !idMissing) || (s.num === 3 && !idMissing && !personalMissing);
+            return (
+              <div key={s.num} className="flex items-center flex-1 last:flex-none">
+                <button
+                  type="button"
+                  disabled={!canClick}
+                  onClick={() => canClick && goToStep(s.num)}
+                  className={`flex items-center gap-2 text-left transition-opacity ${
+                    canClick ? "cursor-pointer" : "cursor-default"
+                  }`}
+                >
+                  <span
+                    className={`w-7 h-7 rounded-full text-[12px] font-extrabold flex items-center justify-center shrink-0 transition-all ${
+                      active
+                        ? "text-white shadow-sm ring-4 ring-emerald-500/15"
+                        : past
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-200 text-slate-600"
+                    }`}
+                    style={active ? { background: "var(--org-primary, var(--pine))" } : undefined}
+                  >
+                    {past ? <IconCheck className="w-3.5 h-3.5" /> : s.num}
+                  </span>
+                  <span className="hidden sm:block leading-tight">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--ink-faint)]">
+                      Step {s.num}
+                    </span>
+                    <span
+                      className={`block text-[12.5px] font-bold ${
+                        active ? "text-[var(--ink)]" : past ? "text-emerald-700" : "text-[var(--ink-soft)]"
+                      }`}
+                    >
+                      {s.title}
+                    </span>
+                  </span>
+                </button>
+                {idx < steps.length - 1 ? (
+                  <div className="flex-1 h-[2px] mx-2 sm:mx-3 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full transition-all duration-300"
+                      style={{
+                        width: step > s.num ? "100%" : "0%",
+                        background: "var(--org-primary, var(--pine))",
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <div className="sm:hidden mt-2 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[12px]">
+          <span className="font-bold text-[var(--ink)]">
+            {step}. {steps[step - 1].title}
+          </span>
+          <span className="font-semibold text-[var(--ink-faint)]">Step {step} of 3</span>
+        </div>
+      </div>
+
+      {/* ── STEP 1: PASSPORT PHOTO & IDENTITY DOCUMENTS ── */}
+      {step === 1 && (
+        <div className="rounded-2xl border border-[var(--line-strong)] p-5 shadow-sm bg-[var(--paper)] space-y-4">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--line)]">
+            <span
+              className="w-7 h-7 rounded-full text-white text-[12px] font-bold flex items-center justify-center shrink-0"
+              style={{ background: "var(--org-primary, var(--pine))" }}
+            >
+              1
+            </span>
+            <div>
+              <div className="font-display font-bold text-[16px] text-[var(--ink)]">
+                Passport Photo & Identity Documents
+              </div>
+              <div className="text-[12px] text-[var(--ink-soft)]">
+                Both documents are mandatory for verification and digital membership card issuance
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <UploadField
-            label="Passport Photo (Rider Portrait)"
-            badge="Passport Photo"
-            hint="Clear, front-facing portrait. No sunglasses or hats."
-            value={photo}
-            onChange={setPhoto}
-          />
-          <UploadField
-            label="Front of ID Card / Driving Licence"
-            badge="Front of ID/DL"
-            hint="Clear, readable photo of the front of your National ID or DL."
-            value={idImage}
-            onChange={setIdImage}
-          />
-        </div>
-
-        <div className="pt-2">
-          <div className="text-[12px] font-bold text-[var(--ink-soft)] uppercase tracking-wider mb-2">
-            Details as shown on your identification document:
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select
-              label="ID type *"
-              value={id.type}
-              onChange={(s) => setId({ ...id, type: s })}
-              options={["national_id", "driving_licence", "passport"]}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <UploadField
+              label="Passport Photo (Rider Portrait)"
+              badge="Passport Photo"
+              hint="Clear, front-facing portrait. No sunglasses or hats."
+              value={photo}
+              onChange={setPhoto}
             />
-            <Input label="ID / DL number *" value={id.number} onChange={(s) => setId({ ...id, number: s })} placeholder="As printed on document" />
-            <Input label="Full name on ID *" value={id.name} onChange={(s) => setId({ ...id, name: s })} placeholder="Matching document exactly" />
-            <Input label="Date of birth on ID *" type="date" value={id.dob} onChange={(s) => setId({ ...id, dob: s })} />
-            <Select label="Gender on ID *" value={id.gender} onChange={(s) => setId({ ...id, gender: s })} options={["Female", "Male"]} />
-            <Input label="Issue date (optional)" type="date" value={id.issuedAt} onChange={(s) => setId({ ...id, issuedAt: s })} />
+            <UploadField
+              label="Front of ID Card / Driving Licence"
+              badge="Front of ID/DL"
+              hint="Clear, readable photo of the front of your National ID or DL."
+              value={idImage}
+              onChange={setIdImage}
+            />
+          </div>
+
+          <div className="pt-2">
+            <div className="text-[12px] font-bold text-[var(--ink-soft)] uppercase tracking-wider mb-2">
+              Details as shown on your identification document:
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Select
+                label="ID type *"
+                value={id.type}
+                onChange={(s) => setId({ ...id, type: s })}
+                options={["national_id", "driving_licence", "passport"]}
+              />
+              <Input label="ID / DL number *" value={id.number} onChange={(s) => setId({ ...id, number: s })} placeholder="As printed on document" />
+              <Input label="Full name on ID *" value={id.name} onChange={(s) => setId({ ...id, name: s })} placeholder="Matching document exactly" />
+              <Input label="Date of birth on ID *" type="date" value={id.dob} onChange={(s) => setId({ ...id, dob: s })} />
+              <Select label="Gender on ID *" value={id.gender} onChange={(s) => setId({ ...id, gender: s })} options={["Female", "Male"]} />
+              <Input label="Issue date (optional)" type="date" value={id.issuedAt} onChange={(s) => setId({ ...id, issuedAt: s })} />
+            </div>
+          </div>
+
+          {error ? <ErrorNote msg={error} /> : null}
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={nextFromStep1}
+              className="rh-btn rh-btn-primary w-full sm:w-auto justify-center !px-6 !py-2.5 font-bold"
+            >
+              Continue to Personal Details <IconArrow className="w-4 h-4" />
+            </button>
           </div>
         </div>
+      )}
 
-        {idMissing ? (
-          <div className="text-[12px] font-bold text-[#8a6400] bg-[var(--amber-soft)] rounded-xl p-3 border border-amber-500/20 flex items-center gap-2">
-            <span>⚠️</span>
-            <span>Passport photo, front of ID card/driving licence, and identity details are required to submit.</span>
+      {/* ── STEP 2: PERSONAL & CONTACT DETAILS ── */}
+      {step === 2 && (
+        <div className="rounded-2xl border border-[var(--line-strong)] p-5 shadow-sm bg-[var(--paper)] space-y-4">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--line)]">
+            <span
+              className="w-7 h-7 rounded-full text-white text-[12px] font-bold flex items-center justify-center shrink-0"
+              style={{ background: "var(--org-primary, var(--pine))" }}
+            >
+              2
+            </span>
+            <div>
+              <div className="font-display font-bold text-[16px] text-[var(--ink)]">Personal & Contact Details</div>
+              <div className="text-[12px] text-[var(--ink-soft)]">
+                How your station chairperson and association reach you
+              </div>
+            </div>
           </div>
-        ) : null}
-      </div>
 
-      {/* 2. RIDER PERSONAL DETAILS */}
-      <div className="rounded-2xl border border-[var(--line)] p-5 bg-[var(--paper)] space-y-3">
-        <div className="flex items-center gap-2 pb-2 border-b border-[var(--line)]">
-          <span className="w-6 h-6 rounded-full bg-[var(--ink-soft)] text-white text-[12px] font-bold flex items-center justify-center">2</span>
-          <div className="font-display font-bold text-[16px] text-[var(--ink)]">Personal & Contact Details</div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input label="First name *" value={v.firstName ?? ""} onChange={(s) => set("firstName", s)} />
-          <Input label="Middle name" value={v.middleName ?? ""} onChange={(s) => set("middleName", s)} />
-          <Input label="Surname *" value={v.surname ?? ""} onChange={(s) => set("surname", s)} />
-          <Input label="Phone Number *" type="tel" value={v.phone ?? ""} onChange={(s) => set("phone", s)} placeholder="07XX XXX XXX" />
-          <Input label="Email address" type="email" value={v.email ?? ""} onChange={(s) => set("email", s)} />
-          <Input label="Residential area / Estate" value={v.area ?? ""} onChange={(s) => set("area", s)} placeholder="e.g. Kahawa West, Githurai" />
-          <Input label="Existing membership / QR number" value={v.existingQrId ?? ""} onChange={(s) => set("existingQrId", s)} placeholder="If migrating from physical card" />
-        </div>
-      </div>
-
-      {/* 3. MOTORCYCLE DETAILS */}
-      <div className="rounded-2xl border border-[var(--line)] p-5 bg-[var(--paper)] space-y-3">
-        <div className="flex items-center gap-2 pb-2 border-b border-[var(--line)]">
-          <span className="w-6 h-6 rounded-full bg-[var(--ink-soft)] text-white text-[12px] font-bold flex items-center justify-center">3</span>
-          <div className="font-display font-bold text-[16px] text-[var(--ink)]">Motorcycle Details (Optional)</div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input label="Registration number" value={v.bikeRegNo ?? ""} onChange={(s) => set("bikeRegNo", s)} placeholder="e.g. KMDX 101A" />
-          <Input label="Make & model" value={v.bikeModel ?? ""} onChange={(s) => set("bikeModel", s)} placeholder="e.g. Boxer BM 150" />
-          <Select label="Ownership status" value={v.bikeOwnership ?? ""} onChange={(s) => set("bikeOwnership", s)} options={["Owned", "Hired", "Financed"]} />
-        </div>
-      </div>
-
-      {fields.length > 0 ? (
-        <div>
-          <div className="rh-label mb-2">Association-specific</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {fields.map((f) => (
-              <FieldInput key={f.id} def={f} value={custom[f.id] ?? ""} onChange={(s) => setCustom((c) => ({ ...c, [f.id]: s }))} />
-            ))}
+            <Input label="First name *" value={v.firstName ?? ""} onChange={(s) => set("firstName", s)} />
+            <Input label="Middle name" value={v.middleName ?? ""} onChange={(s) => set("middleName", s)} />
+            <Input label="Surname *" value={v.surname ?? ""} onChange={(s) => set("surname", s)} />
+            <Input label="Phone Number *" type="tel" value={v.phone ?? ""} onChange={(s) => set("phone", s)} placeholder="07XX XXX XXX" />
+            <Input label="Email address" type="email" value={v.email ?? ""} onChange={(s) => set("email", s)} />
+            <Input label="Residential area / Estate" value={v.area ?? ""} onChange={(s) => set("area", s)} placeholder="e.g. Kahawa West, Githurai" />
+            <Input label="Existing membership / QR number" value={v.existingQrId ?? ""} onChange={(s) => set("existingQrId", s)} placeholder="If migrating from physical card" />
+          </div>
+
+          {error ? <ErrorNote msg={error} /> : null}
+
+          <div className="pt-2 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => goToStep(1)}
+              className="rh-btn rh-btn-outline !px-5 !py-2.5 font-bold"
+            >
+              ← Back
+            </button>
+            <button
+              type="button"
+              onClick={nextFromStep2}
+              className="rh-btn rh-btn-primary !px-6 !py-2.5 font-bold"
+            >
+              Continue to Motorcycle & Submit <IconArrow className="w-4 h-4" />
+            </button>
           </div>
         </div>
-      ) : null}
+      )}
 
-      <label className="flex items-start gap-2.5 text-[12.5px] text-[var(--ink-soft)] cursor-pointer rounded-lg border border-[var(--line)] p-3">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-[var(--pine)]" />
-        <span>
-          I consent to my details, <b>photo and identity documents</b> being processed for{" "}
-          <b>membership verification and administration</b> of this association, under the Kenya
-          Data Protection Act (2019). *
-        </span>
-      </label>
+      {/* ── STEP 3: MOTORCYCLE DETAILS, ASSOCIATION FIELDS & SUBMIT ── */}
+      {step === 3 && (
+        <div className="rounded-2xl border border-[var(--line-strong)] p-5 shadow-sm bg-[var(--paper)] space-y-5">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--line)]">
+            <span
+              className="w-7 h-7 rounded-full text-white text-[12px] font-bold flex items-center justify-center shrink-0"
+              style={{ background: "var(--org-primary, var(--pine))" }}
+            >
+              3
+            </span>
+            <div>
+              <div className="font-display font-bold text-[16px] text-[var(--ink)]">Motorcycle Details & Submit</div>
+              <div className="text-[12px] text-[var(--ink-soft)]">
+                Final details and consent to submit your application
+              </div>
+            </div>
+          </div>
 
-      {error ? <ErrorNote msg={error} /> : null}
+          <div>
+            <div className="text-[12px] font-bold text-[var(--ink-soft)] uppercase tracking-wider mb-2">
+              Motorcycle Details (Optional)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input label="Registration number" value={v.bikeRegNo ?? ""} onChange={(s) => set("bikeRegNo", s)} placeholder="e.g. KMDX 101A" />
+              <Input label="Make & model" value={v.bikeModel ?? ""} onChange={(s) => set("bikeModel", s)} placeholder="e.g. Boxer BM 150" />
+              <Select label="Ownership status" value={v.bikeOwnership ?? ""} onChange={(s) => set("bikeOwnership", s)} options={["Owned", "Hired", "Financed"]} />
+            </div>
+          </div>
 
-      <button type="submit" className="rh-btn rh-btn-primary w-full justify-center !py-3" disabled={busy || !consent}>
-        {busy ? "Submitting…" : (
-          <>
-            Submit application <IconArrow className="w-4 h-4" />
-          </>
-        )}
-      </button>
-      <div className="text-[10.5px] text-[var(--ink-faint)] text-center -mt-1">Form version v{formVersion} · submitted via secure station link</div>
+          {fields.length > 0 ? (
+            <div className="pt-2 border-t border-[var(--line)]">
+              <div className="rh-label mb-2">Association-specific</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {fields.map((f) => (
+                  <FieldInput key={f.id} def={f} value={custom[f.id] ?? ""} onChange={(s) => setCustom((c) => ({ ...c, [f.id]: s }))} />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <label className="flex items-start gap-2.5 text-[12.5px] text-[var(--ink-soft)] cursor-pointer rounded-xl border border-[var(--line)] bg-white/60 p-3.5">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-[var(--pine)]" />
+            <span>
+              I consent to my details, <b>photo and identity documents</b> being processed for{" "}
+              <b>membership verification and administration</b> of this association, under the Kenya
+              Data Protection Act (2019). *
+            </span>
+          </label>
+
+          {error ? <ErrorNote msg={error} /> : null}
+
+          <div className="pt-1 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => goToStep(2)}
+              className="rh-btn rh-btn-outline !px-5 !py-2.5 font-bold"
+            >
+              ← Back
+            </button>
+            <button type="submit" className="rh-btn rh-btn-primary flex-1 sm:flex-none justify-center !px-7 !py-2.5 font-bold" disabled={busy || !consent}>
+              {busy ? "Submitting…" : (
+                <>
+                  Submit application <IconArrow className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+          <div className="text-[10.5px] text-[var(--ink-faint)] text-center">Form version v{formVersion} · submitted via secure station link</div>
+        </div>
+      )}
     </form>
   );
 }
