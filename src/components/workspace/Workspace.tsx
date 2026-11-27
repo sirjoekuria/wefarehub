@@ -65,9 +65,12 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   const [bellOpen, setBellOpen] = useState(false);
   const [notifs, setNotifs] = useState<{ id: number; title: string; body: string | null; readAt: string | null }[]>([]);
   const [switchOpen, setSwitchOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [sub, setSub] = useState<SubInfo | null>(null);
+  const [pendingApps, setPendingApps] = useState(0);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
@@ -75,8 +78,14 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   useEffect(() => {
     fetch(`/api/org/dashboard?orgId=${org.id}`)
       .then((r) => r.json())
-      .then((d) => setSub(d?.subscription ?? null))
-      .catch(() => setSub(null));
+      .then((d) => {
+        setSub(d?.subscription ?? null);
+        setPendingApps(Number(d?.stats?.pendingApplications ?? 0));
+      })
+      .catch(() => {
+        setSub(null);
+        setPendingApps(0);
+      });
   }, [org.id, refreshKey]);
 
   const suspended = !!sub && ["suspended", "cancelled", "expired"].includes(sub.status);
@@ -104,14 +113,14 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
       { id: "dashboard", label: isChair ? `My station — ${chairStationName ?? ""}` : "Dashboard", icon: IconHome, show: true },
       { id: "stations", label: "Pickup Stations", icon: IconStages, show: !isChair },
       { id: "members", label: "Members", icon: IconUsers, show: true },
-      { id: "applications", label: "Applications", icon: IconInbox, show: true, badge: 3 },
+      { id: "applications", label: "Applications", icon: IconInbox, show: true, badge: pendingApps > 0 ? pendingApps : undefined },
       { id: "transfers", label: "Transfers", icon: IconTransfer, show: true },
       { id: "reports", label: "Reports", icon: IconReport, show: true },
       { id: "announcements", label: "Announcements", icon: IconMegaphone, show: true },
       { id: "settings", label: "Settings", icon: IconCog, show: isOfficer },
       { id: "subscription", label: "Subscription", icon: IconBriefcase, show: isOfficer },
     ],
-    [isChair, isOfficer, chairStationName],
+    [isChair, isOfficer, chairStationName, pendingApps],
   );
 
   async function logout() {
@@ -139,6 +148,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
     setMenuOpen(false);
     setSwitchOpen(false);
     setBellOpen(false);
+    setProfileOpen(false);
   }
 
   const sidebarContent = (
@@ -252,6 +262,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
                 onClick={() => {
                   setSwitchOpen((v) => !v);
                   setBellOpen(false);
+                  setProfileOpen(false);
                 }}
                 aria-label="Select association"
               >
@@ -309,13 +320,16 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
                 onClick={() => {
                   setBellOpen((v) => !v);
                   setSwitchOpen(false);
+                  setProfileOpen(false);
                 }}
                 aria-label="Notifications"
               >
                 <IconBell className="w-5 h-5 text-slate-700" />
-                <span className="absolute top-1 right-1 min-w-[17px] h-[17px] rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center px-1 leading-none shadow-xs">
-                  {unread > 0 ? unread : 2}
-                </span>
+                {unread > 0 ? (
+                  <span className="absolute top-1 right-1 min-w-[17px] h-[17px] rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center px-1 leading-none shadow-xs">
+                    {unread}
+                  </span>
+                ) : null}
               </button>
 
               {bellOpen ? (
@@ -349,23 +363,122 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
             </div>
 
             {/* Admin Avatar Profile */}
-            <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
-              <div className="w-9 h-9 rounded-full bg-slate-200 overflow-hidden ring-2 ring-slate-100 shrink-0 flex items-center justify-center text-xs font-bold text-slate-700">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
-                  alt="Admin"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                  className="w-full h-full object-cover"
-                />
-                <span>AD</span>
-              </div>
-              <div className="hidden sm:block text-left leading-tight">
-                <div className="text-[13px] font-bold text-slate-900 truncate">Admin</div>
-                <div className="text-[11px] font-semibold text-slate-400 truncate">Association Admin</div>
-              </div>
+            <div className="relative pl-2 sm:pl-3 border-l border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen((v) => !v);
+                  setBellOpen(false);
+                  setSwitchOpen(false);
+                }}
+                className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 hover:bg-slate-100 transition-colors text-left"
+                aria-label="Open account menu"
+                aria-expanded={profileOpen}
+              >
+                <div className="w-9 h-9 rounded-full bg-[#1e40af] overflow-hidden ring-2 ring-slate-100 shrink-0 flex items-center justify-center text-xs font-bold text-white">
+                  {!avatarFailed ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
+                      alt={user.fullName || "Admin"}
+                      onError={() => setAvatarFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>
+                      {(user.fullName || "Admin")
+                        .split(" ")
+                        .map((s) => s[0])
+                        .slice(0, 2)
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <div className="hidden sm:block text-left leading-tight">
+                  <div className="text-[13px] font-bold text-slate-900 truncate max-w-[140px]">
+                    {user.fullName || "Admin"}
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-400 truncate max-w-[140px]">
+                    {isChair
+                      ? `Chair · ${chairStationName ?? "Station"}`
+                      : role === "owner"
+                      ? "Association Owner"
+                      : role === "admin"
+                      ? "Association Admin"
+                      : (role ?? "Association Admin")}
+                  </div>
+                </div>
+                <IconChevron className="w-3.5 h-3.5 rotate-90 text-slate-400 hidden sm:block shrink-0" />
+              </button>
+
+              {profileOpen ? (
+                <div className="absolute right-0 top-12 w-64 !max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl z-40 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
+                    <div className="font-bold text-[13.5px] text-slate-900 truncate">
+                      {user.fullName || "Admin"}
+                    </div>
+                    <div className="text-[11.5px] text-slate-500 truncate">{user.email}</div>
+                    <div className="mt-1.5 inline-block rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide">
+                      {isChair ? `Chair · ${chairStationName ?? "Station"}` : role ?? "Admin"}
+                    </div>
+                  </div>
+
+                  <div className="p-1.5 space-y-0.5">
+                    {isOfficer ? (
+                      <button
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                        onClick={() => pickTab("settings")}
+                      >
+                        <IconCog className="w-4 h-4 text-slate-500 shrink-0" />
+                        <span>Association Settings</span>
+                      </button>
+                    ) : null}
+                    {isOfficer ? (
+                      <button
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                        onClick={() => pickTab("subscription")}
+                      >
+                        <IconBriefcase className="w-4 h-4 text-slate-500 shrink-0" />
+                        <span>Subscription</span>
+                      </button>
+                    ) : null}
+                    {user.platformRole === "super_admin" ? (
+                      <button
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          router.push("/platform");
+                        }}
+                      >
+                        <IconShield className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>Super Admin Console</span>
+                      </button>
+                    ) : null}
+                    <Link
+                      href="/"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                      onClick={() => setProfileOpen(false)}
+                    >
+                      <IconCard className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>RiderHub Home</span>
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-slate-100 p-1.5">
+                    <button
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-bold text-red-600 hover:bg-red-50 transition-colors"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        logout();
+                      }}
+                    >
+                      <IconLogout className="w-4 h-4 shrink-0" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </header>
@@ -374,6 +487,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
         <main className="p-4 sm:p-6 w-full max-w-7xl mx-auto" onClick={() => {
           if (bellOpen) setBellOpen(false);
           if (switchOpen) setSwitchOpen(false);
+          if (profileOpen) setProfileOpen(false);
         }}>
           {suspended && sub ? (
             <SuspendedCard orgName={org.name} sub={sub} onRetry={refresh} />
