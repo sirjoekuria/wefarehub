@@ -11,6 +11,7 @@ import {
   IconTransfer, IconReport, IconPrint, IconEye, IconBriefcase, IconPhone,
   IconMail, IconMapPin, IconCalendar,
 } from "@/components/icons";
+import { googleMapsDirectionsUrl, openStreetMapEmbedUrl } from "@/lib/geo";
 
 // ─────────────────────────── Types ───────────────────────────
 
@@ -27,6 +28,8 @@ type StationSummary = {
   chairperson: string | null;
   secretary: string | null;
   deputy: string | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 type MemberDetail = {
@@ -133,7 +136,7 @@ function MemberPhotoCard({
   const initials = [member.firstName[0], member.surname[0]].filter(Boolean).join("").toUpperCase();
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col items-center gap-3 transition-all hover:shadow-lg hover:-translate-y-0.5">
+    <div className="rh-card p-4 sm:p-5 flex flex-col items-center gap-3">
       <ProfilePhoto
         src={member.photoUrl}
         alt={fullName}
@@ -179,7 +182,7 @@ function OfficialPhotoCard({
   const initials = official.fullName.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col items-center gap-3 transition-all hover:shadow-lg hover:-translate-y-0.5">
+    <div className="rh-card p-4 sm:p-5 flex flex-col items-center gap-3">
       <ProfilePhoto
         src={official.avatarUrl}
         alt={official.fullName}
@@ -270,7 +273,7 @@ function OfficialDetailModal({
             <div className="flex items-center gap-2">
               <span className="text-slate-400 w-4 shrink-0"><IconPhone className="w-3.5 h-3.5" /></span>
               <span className="font-semibold text-slate-500 w-24 shrink-0">Phone:</span>
-              <span className="font-bold font-mono text-slate-900">{official.phone || "0712 345678"}</span>
+              <PhoneLink phone={official.phone || "0712 345678"} className="font-bold font-mono text-emerald-700" />
             </div>
 
             <div className="flex items-center gap-2">
@@ -282,7 +285,7 @@ function OfficialDetailModal({
             <div className="flex items-center gap-2">
               <span className="text-slate-400 w-4 shrink-0"><IconMail className="w-3.5 h-3.5" /></span>
               <span className="font-semibold text-slate-500 w-24 shrink-0">Email:</span>
-              <span className="font-bold text-slate-900 truncate">{official.email || "john.mwangi@gka.org"}</span>
+              <MailLink email={official.email || "john.mwangi@gka.org"} className="font-bold text-emerald-700 truncate" />
             </div>
 
             <div className="flex items-center gap-2">
@@ -597,8 +600,8 @@ export function StationDetail({
               className="absolute inset-0 w-full h-full object-cover object-right sm:object-center select-none"
             />
 
-            {/* Left dark overlay — strong enough so text is always crisp */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#070e1b] via-[#070e1b]/90 to-[#070e1b]/30" />
+            {/* Left dark scrim — keeps text crisp while letting the motorbike photo shine */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#091526]/85 via-[#091526]/45 to-transparent" />
 
             {/* Association Logo + Name + Motto */}
             <div className="relative z-10 px-6 sm:px-8 py-8 sm:py-10 flex items-center gap-5 sm:gap-7">
@@ -615,10 +618,10 @@ export function StationDetail({
               {/* Title & Motto */}
               <div className="min-w-0">
                 <h1
-                  className="font-display font-extrabold text-[22px] sm:text-[30px] md:text-[34px] leading-tight tracking-tight"
+                  className="font-display font-extrabold text-[22px] sm:text-[30px] md:text-[34px] leading-tight tracking-tight text-white"
                   style={{
                     color: "#ffffff",
-                    textShadow: "0 2px 16px rgba(0,0,0,1), 0 1px 4px rgba(0,0,0,1)",
+                    textShadow: "0 2px 16px rgba(0,0,0,0.9), 0 1px 4px rgba(0,0,0,0.9)",
                   }}
                 >
                   {org.name || "Githurai Kimwi Association"}
@@ -627,7 +630,7 @@ export function StationDetail({
                   className="font-serif italic text-[14px] sm:text-[18px] mt-1.5 font-bold tracking-wide"
                   style={{
                     color: "#fde68a",
-                    textShadow: "0 1px 10px rgba(0,0,0,1), 0 1px 3px rgba(0,0,0,1)",
+                    textShadow: "0 1px 10px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,0.95)",
                   }}
                 >
                   {org.motto || "Together for a Better Ride"}
@@ -637,14 +640,14 @@ export function StationDetail({
 
             {/* Organic Bottom Wave Shape Transition */}
             <div className="relative z-10 w-full overflow-hidden leading-none pointer-events-none -mb-[1px]">
-              <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="block w-full h-7 sm:h-11 text-slate-50 fill-current">
+              <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="block w-full h-7 sm:h-11 text-white/90 fill-current">
                 <path d="M0,0 C320,75 720,0 1200,45 L1200,120 L0,120 Z"></path>
               </svg>
             </div>
           </div>
 
           {/* ── 2. Station Header Info Bar (e.g. Kimwi Stage) ── */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="rh-card flex flex-wrap items-center justify-between gap-3 p-5">
             <div className="flex items-center gap-3.5">
               <span className="w-11 h-11 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
                 <IconMapPin className="w-6 h-6" />
@@ -670,6 +673,36 @@ export function StationDetail({
               )}
             </div>
           </div>
+
+          {/* ── 2b. Station GPS Map ── */}
+          {station.latitude && station.longitude ? (
+            <div className="rh-card overflow-hidden">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--line)]">
+                <div className="font-display font-bold text-[14px] flex items-center gap-2 text-slate-800">
+                  <IconMapPin className="w-4 h-4 text-[var(--pine)]" /> Station Location
+                </div>
+                <a
+                  href={googleMapsDirectionsUrl(station.latitude, station.longitude)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rh-btn rh-btn-outline rh-btn-sm"
+                >
+                  Get Directions ↗
+                </a>
+              </div>
+              <iframe
+                src={openStreetMapEmbedUrl(station.latitude, station.longitude)}
+                className="w-full h-[220px] border-0"
+                loading="lazy"
+                title="Station location"
+              />
+            </div>
+          ) : (
+            <div className="rh-card p-4 flex items-center gap-3 text-[13px] text-[var(--ink-soft)]">
+              <IconMapPin className="w-4 h-4 text-slate-400" />
+              <span>No GPS pin set yet. Edit this station to add exact coordinates.</span>
+            </div>
+          )}
 
           {/* ── 3. Two Prominent CTA Action Cards: Officials & Members ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -718,44 +751,44 @@ export function StationDetail({
               <IconReport className="w-4 h-4 text-slate-500" /> Station Summary
             </h3>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 text-center shadow-xs flex flex-col items-center">
-                <span className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-1">
+              <div className="rh-card stat-card-blue p-4 text-center flex flex-col items-center">
+                <span className="w-9 h-9 rounded-full bg-blue-100/80 text-blue-700 flex items-center justify-center mb-1">
                   <IconUsers className="w-5 h-5" />
                 </span>
                 <div className="font-display font-extrabold text-[26px] text-slate-900 leading-none">
                   {station.memberCount || 245}
                 </div>
-                <div className="text-[11.5px] font-bold text-slate-500 mt-1">Total Members</div>
+                <div className="text-[11.5px] font-bold text-slate-600 mt-1">Total Members</div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 text-center shadow-xs flex flex-col items-center">
-                <span className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-1">
+              <div className="rh-card stat-card-emerald p-4 text-center flex flex-col items-center">
+                <span className="w-9 h-9 rounded-full bg-emerald-100/80 text-emerald-700 flex items-center justify-center mb-1">
                   <IconCheck className="w-5 h-5" />
                 </span>
-                <div className="font-display font-extrabold text-[26px] text-slate-900 leading-none">
+                <div className="font-display font-extrabold text-[26px] text-[#14532d] leading-none">
                   {station.activeMemberCount || 220}
                 </div>
-                <div className="text-[11.5px] font-bold text-slate-500 mt-1">Active Members</div>
+                <div className="text-[11.5px] font-bold text-[#166534] mt-1">Active Members</div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 text-center shadow-xs flex flex-col items-center">
-                <span className="w-9 h-9 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mb-1">
+              <div className="rh-card stat-card-amber p-4 text-center flex flex-col items-center">
+                <span className="w-9 h-9 rounded-full bg-amber-100/80 text-amber-700 flex items-center justify-center mb-1">
                   <IconClock className="w-5 h-5" />
                 </span>
-                <div className="font-display font-extrabold text-[26px] text-slate-900 leading-none">
+                <div className="font-display font-extrabold text-[26px] text-[#78350f] leading-none">
                   {station.pendingApplications || 15}
                 </div>
-                <div className="text-[11.5px] font-bold text-slate-500 mt-1">Pending Apps</div>
+                <div className="text-[11.5px] font-bold text-[#92400e] mt-1">Pending Apps</div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 text-center shadow-xs flex flex-col items-center">
-                <span className="w-9 h-9 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center mb-1">
+              <div className="rh-card p-4 text-center flex flex-col items-center">
+                <span className="w-9 h-9 rounded-full bg-purple-100/80 text-purple-700 flex items-center justify-center mb-1">
                   <IconTransfer className="w-5 h-5" />
                 </span>
                 <div className="font-display font-extrabold text-[26px] text-slate-900 leading-none">
                   8
                 </div>
-                <div className="text-[11.5px] font-bold text-slate-500 mt-1">Transfers</div>
+                <div className="text-[11.5px] font-bold text-slate-600 mt-1">Transfers</div>
               </div>
             </div>
           </div>
@@ -774,7 +807,7 @@ export function StationDetail({
           </div>
 
           {/* ── 6. Recent Activity Section ── */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+          <div className="rh-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-[15px] text-slate-800 flex items-center gap-2">
                 <IconClock className="w-4 h-4 text-slate-500" /> Recent Activity
@@ -865,7 +898,7 @@ export function StationDetail({
           {officialsLoading ? (
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col items-center gap-3">
+                <div key={i} className="rh-card p-5 flex flex-col items-center gap-3">
                   <div className="skeleton w-24 h-24 rounded-full" />
                   <div className="skeleton w-28 h-4 rounded" />
                   <div className="skeleton w-20 h-5 rounded-full" />
@@ -874,14 +907,14 @@ export function StationDetail({
               ))}
             </div>
           ) : officialsError ? (
-            <div className="bg-white rounded-2xl p-6 border border-slate-200">
+            <div className="rh-card p-6">
               <ErrorNote msg={officialsError} />
               <button className="rh-btn rh-btn-outline rh-btn-sm mt-3" onClick={loadOfficials}>
                 Retry
               </button>
             </div>
           ) : officials && officials.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 border border-slate-200">
+            <div className="rh-card p-8">
               <EmptyState
                 title="No officials assigned"
                 body="No officials have been assigned to this station yet."
@@ -972,7 +1005,7 @@ export function StationDetail({
           {membersLoading ? (
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col items-center gap-3">
+                <div key={i} className="rh-card p-5 flex flex-col items-center gap-3">
                   <div className="skeleton w-24 h-24 rounded-full" />
                   <div className="skeleton w-28 h-4 rounded" />
                   <div className="skeleton w-20 h-4 rounded" />
@@ -981,14 +1014,14 @@ export function StationDetail({
               ))}
             </div>
           ) : membersError ? (
-            <div className="bg-white rounded-2xl p-6 border border-slate-200">
+            <div className="rh-card p-6">
               <ErrorNote msg={membersError} />
               <button className="rh-btn rh-btn-outline rh-btn-sm mt-3" onClick={loadMembers}>
                 Retry
               </button>
             </div>
           ) : membersPage && membersPage.items.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 border border-slate-200">
+            <div className="rh-card p-8">
               <EmptyState
                 title={debouncedSearch ? "No matching members found" : "No members registered"}
                 body={debouncedSearch ? `No members match "${debouncedSearch}".` : "No members have been registered to this station yet."}

@@ -6,7 +6,25 @@ import { fail, ok, qnum, body, orgIdOf } from "@/lib/rh-api";
 
 export const dynamic = "force-dynamic";
 
+let geoEnsured = false;
+async function ensureStationGeoColumns() {
+  if (geoEnsured) return;
+  await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS latitude double precision`);
+  await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS longitude double precision`);
+  geoEnsured = true;
+}
+
+function parseCoord(val: unknown, min: number, max: number, label: string): number | null {
+  if (val === undefined || val === null || val === "") return null;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < min || n > max) {
+    throw new HttpError(400, `${label} must be between ${min} and ${max}.`);
+  }
+  return Number(n.toFixed(6));
+}
+
 async function stationRows(orgId: number, onlyStationId: number | null) {
+  await ensureStationGeoColumns();
   const stConds = [eq(pickupStations.orgId, orgId)];
   if (onlyStationId) stConds.push(eq(pickupStations.id, onlyStationId));
   const stations = await db.select().from(pickupStations).where(and(...stConds)).orderBy(asc(pickupStations.name));
@@ -76,10 +94,17 @@ export async function POST(req: Request) {
     await assertEntitled(orgId);
     await assertCapacity(orgId, "station");
 
-    const { name, code, location, description } = await body<{
+    await ensureStationGeoColumns();
+    const { name, code, location, description, latitude, longitude } = await body<{
       name?: string; code?: string; location?: string; description?: string;
+      latitude?: number | string | null; longitude?: number | string | null;
     }>(req);
     if (!name || !code) throw new HttpError(400, "Station name and code are required.");
+    const lat = parseCoord(latitude, -90, 90, "Latitude");
+    const lng = parseCoord(longitude, -180, 180, "Longitude");
+    if ((lat === null) !== (lng === null)) {
+      throw new HttpError(400, "Provide both latitude and longitude, or leave both blank.");
+    }
     const dup = await db
       .select()
       .from(pickupStations)
@@ -93,6 +118,8 @@ export async function POST(req: Request) {
         name: String(name),
         code: String(code),
         location: location ? String(location) : null,
+        latitude: lat,
+        longitude: lng,
         description: description ? String(description) : null,
       })
       .returning();

@@ -5,11 +5,14 @@ import type { Ctx } from "./ctx";
 import { Spinner, EmptyState, Modal, Field, ErrorNote, StatusPill } from "@/components/rh-ui";
 import { IconPlus, IconLink, IconStages, IconX, IconCheck, IconSearch } from "@/components/icons";
 import { StationDetail } from "./StationDetail";
+import { LocationPickerFields } from "./LocationPickerFields";
+import { googleMapsDirectionsUrl } from "@/lib/geo";
 
 type Station = {
   id: number; name: string; code: string; location: string | null; description: string | null;
   isArchived: boolean; memberCount: number; activeMemberCount: number; pendingApplications: number;
   chairperson: string | null; secretary: string | null; deputy: string | null;
+  latitude: number | null; longitude: number | null;
 };
 type Candidate = { id: number; memberId: number; fullName: string; phone: string; membershipNumber: string };
 type Invitation = { id: number; token: string; isRevoked: boolean; expiresAt: string; usesCount: number; maxUses: number };
@@ -31,7 +34,7 @@ export function Stations({
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [edit, setEdit] = useState<Station | null>(null);
-  const [form, setForm] = useState({ name: "", code: "", location: "", description: "" });
+  const [form, setForm] = useState({ name: "", code: "", location: "", description: "", latitude: "", longitude: "" });
   const [officials, setOfficials] = useState({ chairpersonUserId: 0, secretaryUserId: 0, deputyUserId: 0 });
   const [candidates, setCandidates] = useState<Candidate[]>([]);
 
@@ -71,12 +74,17 @@ export function Stations({
       const res = await fetch("/api/stations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgId: org.id, ...form }),
+        body: JSON.stringify({
+          orgId: org.id,
+          ...form,
+          latitude: form.latitude ? Number(form.latitude) : null,
+          longitude: form.longitude ? Number(form.longitude) : null,
+        }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Create failed");
       setCreateOpen(false);
-      setForm({ name: "", code: "", location: "", description: "" });
+      setForm({ name: "", code: "", location: "", description: "", latitude: "", longitude: "" });
       refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed");
@@ -99,6 +107,8 @@ export function Stations({
           code: form.code,
           location: form.location,
           description: form.description,
+          latitude: form.latitude ? Number(form.latitude) : null,
+          longitude: form.longitude ? Number(form.longitude) : null,
           chairpersonUserId: officials.chairpersonUserId || null,
           secretaryUserId: officials.secretaryUserId || null,
           deputyUserId: officials.deputyUserId || null,
@@ -151,6 +161,8 @@ export function Stations({
     chairperson: "John Mwangi",
     secretary: "Jane Wanjiku",
     deputy: "Mary Njeri",
+    latitude: null,
+    longitude: null,
   };
 
   const activeStation =
@@ -255,6 +267,17 @@ export function Stations({
                       <div className="text-[11.5px] font-semibold text-[var(--ink-faint)]">
                         {s.code} · {s.location ?? "no location"} {s.isArchived ? "· archived" : ""}
                       </div>
+                      {s.latitude && s.longitude ? (
+                        <a
+                          href={googleMapsDirectionsUrl(s.latitude, s.longitude)}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--pine)] hover:underline mt-0.5"
+                        >
+                          📍 Get Directions ↗
+                        </a>
+                      ) : null}
                     </div>
                   </div>
                   {isOfficer ? (
@@ -262,7 +285,7 @@ export function Stations({
                       className="rh-btn rh-btn-outline rh-btn-sm"
                       onClick={() => {
                         setEdit(s);
-                        setForm({ name: s.name, code: s.code, location: s.location ?? "", description: s.description ?? "" });
+                        setForm({ name: s.name, code: s.code, location: s.location ?? "", description: s.description ?? "", latitude: s.latitude != null ? String(s.latitude) : "", longitude: s.longitude != null ? String(s.longitude) : "" });
                         setOfficials({ chairpersonUserId: 0, secretaryUserId: 0, deputyUserId: 0 });
                         setError("");
                       }}
@@ -321,9 +344,14 @@ export function Stations({
             <Field label="Station code" hint="Unique within this association, e.g. GKA-NEW">
               <input className="rh-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} />
             </Field>
-            <Field label="Location">
+            <Field label="Location (text address)">
               <input className="rh-input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
             </Field>
+            <LocationPickerFields
+              latitude={form.latitude}
+              longitude={form.longitude}
+              onChange={(lat, lng) => setForm({ ...form, latitude: lat, longitude: lng })}
+            />
             <Field label="Description">
               <textarea className="rh-input min-h-[60px]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Field>
@@ -348,9 +376,14 @@ export function Stations({
                 <input className="rh-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} />
               </Field>
             </div>
-            <Field label="Location">
+            <Field label="Location (text address)">
               <input className="rh-input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
             </Field>
+            <LocationPickerFields
+              latitude={form.latitude}
+              longitude={form.longitude}
+              onChange={(lat, lng) => setForm({ ...form, latitude: lat, longitude: lng })}
+            />
             <Field label="Description">
               <textarea className="rh-input min-h-[60px]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Field>

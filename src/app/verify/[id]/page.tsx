@@ -48,7 +48,7 @@ export default async function VerifyPage({ params }: Params) {
   const valid = member?.status === "active";
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] flex flex-col items-center justify-center p-5">
+    <div className="min-h-screen flex flex-col items-center justify-center p-5">
       <div className="w-full max-w-sm">
         <div className="rh-card overflow-hidden">
           <div className="h-1.5" style={{ background: member?.orgPrimary ?? "var(--pine)" }} />

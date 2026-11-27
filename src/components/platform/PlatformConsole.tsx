@@ -123,7 +123,7 @@ export function PlatformConsole({ role }: { role: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--paper)]">
+    <div className="min-h-screen">
       <aside className="hidden lg:block fixed inset-y-0 left-0 w-[275px] bg-[#101b14] text-white flex flex-col shadow-xl z-20">
         <Link href="/" className="p-5 flex items-center gap-3 hover:opacity-90 transition-opacity">
           <span className="w-10 h-10 rounded-xl bg-[var(--amber)] text-[#101b14] flex items-center justify-center font-bold shadow-md shrink-0">
@@ -164,7 +164,7 @@ export function PlatformConsole({ role }: { role: string }) {
       </aside>
 
       <div className="lg:pl-[275px]">
-        <header className="h-[58px] bg-white border-b border-[var(--line)] sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-5">
+        <header className="h-[58px] bg-white/85 backdrop-blur-xl border-b border-[var(--line)] sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-5 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)]">
           <div className="font-display font-bold text-[15.5px] capitalize truncate">
             {tab === "overview" ? "Platform overview" : tab === "welfare" ? "Welfare Contribution Register" : tab === "plans" ? "Plans & pricing" : "Platform audit"}
           </div>
@@ -226,7 +226,7 @@ export function PlatformConsole({ role }: { role: string }) {
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/20 text-white mb-2">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Live Welfare System Connected
                       </span>
-                      <h3 className="font-display text-lg font-bold">Stanriders — Welfare Contribution Register</h3>
+                      <h3 className="font-display text-lg font-bold text-white">Stanriders — Welfare Contribution Register</h3>
                       <p className="text-white/80 text-xs mt-1 max-w-xl">
                         Manage pickup points, motorbike rider accounts, welfare cases, M-Pesa C2B / ROCPAY collections, and generate audit reports.
                       </p>
@@ -351,7 +351,7 @@ export function PlatformConsole({ role }: { role: string }) {
 
           {tab === "welfare" ? (
             <div className="space-y-4">
-              <div className="rh-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+              <div className="rh-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="font-display font-bold text-[16px] text-[var(--ink)]">
                     Stanriders Welfare Contribution Register

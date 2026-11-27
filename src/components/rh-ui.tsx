@@ -25,16 +25,23 @@ export function StatCard({
 }) {
   const tones: Record<string, string> = {
     default: "text-[var(--ink)]",
-    green: "text-[var(--pine)]",
-    amber: "text-[#8a6400]",
-    red: "text-[var(--danger)]",
-    blue: "text-[var(--info)]",
+    green: "text-[#14532d] dark:text-emerald-400",
+    amber: "text-[#78350f] dark:text-amber-400",
+    red: "text-[#991b1b] dark:text-red-400",
+    blue: "text-[#1e3a8a] dark:text-blue-400",
+  };
+  const cardTones: Record<string, string> = {
+    default: "",
+    green: "stat-card-emerald",
+    amber: "stat-card-amber",
+    red: "stat-card-red",
+    blue: "stat-card-blue",
   };
   return (
-    <div className="rh-card p-4">
+    <div className={`rh-card p-5 ${cardTones[tone] ?? ""}`}>
       <div className="rh-label">{label}</div>
-      <div className={`mt-1.5 font-display text-[28px] font-bold leading-none ${tones[tone]}`}>{value}</div>
-      {sub ? <div className="mt-1.5 text-[12px] font-semibold text-[var(--ink-faint)]">{sub}</div> : null}
+      <div className={`mt-2 font-display text-[30px] font-extrabold tracking-tight leading-none ${tones[tone]}`}>{value}</div>
+      {sub ? <div className="mt-2 text-[12px] font-semibold text-[var(--ink-faint)]">{sub}</div> : null}
     </div>
   );
 }
@@ -132,12 +139,12 @@ export function Modal({
   wide?: boolean;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#10171266] p-4 pt-[6vh]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/55 backdrop-blur-[6px] p-4 pt-[6vh]" onMouseDown={onClose}>
       <div
-        className={`rh-card w-full ${wide ? "max-w-3xl" : "max-w-lg"} shadow-2xl`}
+        className={`modal-panel !max-h-none overflow-hidden w-full ${wide ? "max-w-3xl" : "max-w-lg"}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)]">
+        <div className="modal-head !py-4 !px-5">
           <div className="font-display font-bold text-[15.5px]">{title}</div>
           <button className="rh-btn rh-btn-ghost rh-btn-sm !p-1.5" onClick={onClose} aria-label="Close">
             <IconX className="w-4 h-4" />

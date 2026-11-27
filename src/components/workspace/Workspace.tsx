@@ -43,7 +43,6 @@ type Tab =
   | "reports"
   | "announcements"
   | "settings"
-  | "subscription"
   | "verify"
   | "fields";
 
@@ -118,7 +117,6 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
       { id: "reports", label: "Reports", icon: IconReport, show: true },
       { id: "announcements", label: "Announcements", icon: IconMegaphone, show: true },
       { id: "settings", label: "Settings", icon: IconCog, show: isOfficer },
-      { id: "subscription", label: "Subscription", icon: IconBriefcase, show: isOfficer },
     ],
     [isChair, isOfficer, chairStationName, pendingApps],
   );
@@ -151,19 +149,26 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
     setProfileOpen(false);
   }
 
+  const sidebarBg = org.secondaryColor || "#0b1222";
+  const sidebarPrimary = org.primaryColor || "#177245";
+  const sidebarAccent = org.accentColor || "#F5B301";
+
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0b1222] text-white">
+    <div className="flex flex-col h-full text-white transition-colors duration-300" style={{ backgroundColor: sidebarBg }}>
       {/* ── Brand Header ── */}
       <div className="p-5 pb-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-lg shrink-0">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg shrink-0"
+            style={{ background: `linear-gradient(135deg, ${sidebarPrimary}, ${sidebarAccent})` }}
+          >
             <IconBike className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <div className="font-display font-extrabold text-[17px] tracking-tight leading-none text-white">
-              RiderHub <span className="text-[#f97316]">360</span>
+              RiderHub <span style={{ color: sidebarAccent }}>360</span>
             </div>
-            <div className="text-[11px] font-semibold italic text-[#f59e0b] mt-1 tracking-wide">
+            <div className="text-[11px] font-semibold italic mt-1 tracking-wide" style={{ color: sidebarAccent }}>
               Ride • Connect • Prosper
             </div>
           </div>
@@ -174,7 +179,9 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
             href="/platform"
             className="w-full mt-4 bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center gap-1.5 border border-white/20 text-[11.5px] py-2 rounded-xl transition-colors"
           >
-            <IconShield className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="shrink-0 flex items-center" style={{ color: sidebarAccent }}>
+              <IconShield className="w-3.5 h-3.5" />
+            </span>
             <span>Super Admin Console</span>
           </Link>
         ) : null}
@@ -188,9 +195,10 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
                 key={n.id}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all text-left ${
                   active
-                    ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-md shadow-orange-500/20"
+                    ? "text-white font-bold shadow-md"
                     : "text-slate-300 hover:text-white hover:bg-white/10 font-medium"
                 }`}
+                style={active ? { background: `linear-gradient(90deg, ${sidebarPrimary}, ${sidebarAccent})` } : undefined}
                 onClick={() => pickTab(n.id)}
               >
                 <n.icon className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
@@ -220,7 +228,16 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   );
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)] bg-slate-50">
+    <div
+      className="min-h-screen grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]"
+      style={
+        {
+          "--org-primary": sidebarPrimary,
+          "--org-secondary": sidebarBg,
+          "--org-accent": sidebarAccent,
+        } as React.CSSProperties
+      }
+    >
       {/* desktop sidebar */}
       <aside className="hidden lg:flex relative flex-col min-h-screen sticky top-0 h-screen shadow-2xl z-20">
         {sidebarContent}
@@ -231,7 +248,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
         <div className="lg:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setMenuOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-[270px] max-w-[85vw] flex flex-col shadow-2xl z-10">
-            <div className="flex justify-end p-2 bg-[#0b1222]">
+            <div className="flex justify-end p-2 transition-colors duration-300" style={{ backgroundColor: sidebarBg }}>
               <button className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10" onClick={() => setMenuOpen(false)} aria-label="Close menu">
                 <IconX className="w-5 h-5" />
               </button>
@@ -244,7 +261,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
       {/* main content area */}
       <div className="min-w-0 flex flex-col">
         {/* Top Header bar matching design */}
-        <header className="h-[60px] border-b border-slate-200/90 bg-white sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 shadow-xs">
+        <header className="h-[60px] border-b border-slate-200/80 bg-white/85 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)]">
           {/* Left: Hamburger menu + Association selector dropdown */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
@@ -434,15 +451,6 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
                         <span>Association Settings</span>
                       </button>
                     ) : null}
-                    {isOfficer ? (
-                      <button
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
-                        onClick={() => pickTab("subscription")}
-                      >
-                        <IconBriefcase className="w-4 h-4 text-slate-500 shrink-0" />
-                        <span>Subscription</span>
-                      </button>
-                    ) : null}
                     {user.platformRole === "super_admin" ? (
                       <button
                         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
@@ -505,9 +513,6 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
               {tab === "reports" && <Reports {...ctx} />}
               {tab === "announcements" && <Reports {...ctx} />}
               {tab === "settings" && (
-                <Settings {...ctx} onOrgColors={(c) => setOrg((o) => ({ ...o, ...c }))} />
-              )}
-              {tab === "subscription" && (
                 <Settings {...ctx} onOrgColors={(c) => setOrg((o) => ({ ...o, ...c }))} />
               )}
               {tab === "verify" && <VerifyTab {...ctx} />}

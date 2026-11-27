@@ -143,7 +143,7 @@ function Shell({
 }) {
   return (
     <div
-      className="min-h-screen bg-[var(--paper)]"
+      className="min-h-screen"
       style={{
         ["--org-primary" as never]: primary,
         ["--org-secondary" as never]: secondary,

@@ -65,7 +65,7 @@ export default async function CardPage({ params }: Params) {
   const qrDataUrl = await QRCode.toDataURL(qrPayload, { width: 220, margin: 1, color: { dark: "#17201a", light: "#ffffff" } }).catch(() => null);
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] flex flex-col items-center p-6">
+    <div className="min-h-screen flex flex-col items-center p-6">
       <div className="no-print w-full max-w-[380px] flex items-center justify-between mb-5">
         <div className="text-[12.5px] font-bold text-[var(--ink-faint)]">
           Membership card · {row.orgName}

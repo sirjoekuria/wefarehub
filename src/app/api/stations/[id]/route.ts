@@ -19,6 +19,8 @@ export async function PATCH(req: Request, { params }: Params) {
     const stationId = Number((await params).id);
     if (!orgId) throw new HttpError(400, "orgId is required.");
     const access = await requireOrgRole(user.id, orgId, ["owner", "admin"]);
+    await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS latitude double precision`);
+    await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS longitude double precision`);
     const station = await assertStation(access, stationId);
     await assertEntitled(orgId);
 
@@ -31,6 +33,23 @@ export async function PATCH(req: Request, { params }: Params) {
       set.code = b.code.trim();
     }
     if ("location" in b) set.location = b.location ? String(b.location) : null;
+    if ("latitude" in b || "longitude" in b) {
+      const rawLat = b.latitude;
+      const rawLng = b.longitude;
+      const lat = rawLat === undefined || rawLat === null || rawLat === "" ? null : Number(rawLat);
+      const lng = rawLng === undefined || rawLng === null || rawLng === "" ? null : Number(rawLng);
+      if (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) {
+        throw new HttpError(400, "Latitude must be between -90 and 90.");
+      }
+      if (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) {
+        throw new HttpError(400, "Longitude must be between -180 and 180.");
+      }
+      if ((lat === null) !== (lng === null)) {
+        throw new HttpError(400, "Provide both latitude and longitude, or leave both blank.");
+      }
+      set.latitude = lat !== null ? Number(lat.toFixed(6)) : null;
+      set.longitude = lng !== null ? Number(lng.toFixed(6)) : null;
+    }
     if ("description" in b) set.description = b.description ? String(b.description) : null;
     if (b.isArchived === true && !station.isArchived) {
       const [c] = await db.select({ n: sql_count() }).from(members).where(eq(members.stationId, stationId));

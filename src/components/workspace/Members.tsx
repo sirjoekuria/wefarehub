@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
 import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDate, fmtDateTime, Avatar, PhoneLink, MailLink } from "@/components/rh-ui";
-import { IconSearch, IconCard, IconTransfer, IconDownload, IconX, IconStages, IconPlus, IconLink, IconCheck } from "@/components/icons";
+import { IconSearch, IconCard, IconTransfer, IconDownload, IconX, IconStages, IconPlus, IconLink, IconCheck, IconUsers } from "@/components/icons";
 
 type Member = {
   id: number; firstName: string; middleName: string | null; surname: string; phone: string | null;
@@ -21,7 +21,7 @@ type Transfer = {
   fromStation: string; toStation: string; reason: string; status: string; decidedAt: string | null; createdAt: string;
 };
 
-export function Members({ org, isChair, isOfficer, stationFilter, setStationFilter, refreshKey, refresh }: Ctx) {
+export function Members({ org, isChair, isOfficer, stationFilter, setStationFilter, refreshKey, refresh, chairStationName }: Ctx) {
   const [rows, setRows] = useState<Member[] | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [q, setQ] = useState("");
@@ -121,6 +121,43 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
 
   return (
     <div className="w-full space-y-5">
+
+      {/* ── Page Header ── */}
+      <div className="rh-card p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display font-extrabold text-[20px] text-slate-900 leading-tight flex items-center gap-2">
+            <IconUsers className="w-5 h-5 text-[var(--pine)]" />
+            {isChair
+              ? `${chairStationName ?? "My Station"} Members`
+              : activeStation
+              ? `${activeStation.name} — Members`
+              : "All Association Members"}
+          </h2>
+          <p className="text-[12.5px] font-semibold text-slate-500 mt-0.5">
+            {rows == null
+              ? "Loading…"
+              : `${filtered.length} member${filtered.length === 1 ? "" : "s"} ${
+                  status !== "all" ? `· status: ${status}` : ""
+                }${q.trim() ? ` · matching "${q}"` : ""}`}
+          </p>
+        </div>
+        {/* Station breakdown pills (only when showing all, officer only) */}
+        {!isChair && stationFilter === "all" && stations.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {stations.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setStationFilter(s.id)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--pine-soft)] text-[var(--pine-deep)] hover:bg-[var(--pine)] hover:text-white transition-colors"
+              >
+                {s.name}
+                <span className="ml-0.5 opacity-70">{s.memberCount}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="flex flex-wrap gap-2 items-center">
         {!isChair ? (
           <div className="relative w-full sm:w-72">

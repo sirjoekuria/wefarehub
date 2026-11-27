@@ -44,7 +44,7 @@ export default async function Landing() {
   const workspaceUrl = user ? await getDefaultRedirectForUser(user.id, user.platformRole) : "/login";
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] overflow-x-hidden">
+    <div className="min-h-screen overflow-x-hidden">
       <header className="border-b border-[var(--line)] bg-white/85 backdrop-blur sticky top-0 z-40">
         <div className="mx-auto max-w-6xl px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
@@ -177,7 +177,7 @@ export default async function Landing() {
               <span className="rh-pill !whitespace-normal bg-white/20 text-white font-bold text-[11px]">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" /> Unified Super Admin Architecture
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight break-words">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight break-words text-white">
                 2 Systems in 1: RiderHub 360 + Welfare Register
               </h2>
               <p className="text-white/80 text-sm leading-relaxed break-words">

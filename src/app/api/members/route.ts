@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     const stations = await db
       .select({ id: pickupStations.id, name: pickupStations.name })
       .from(pickupStations)
-      .where(sql`${pickupStations.id} IN (SELECT DISTINCT station_id FROM members WHERE org_id = ${orgId})`);
+      .where(eq(pickupStations.orgId, orgId));
     const stationName = new Map(stations.map((s) => [s.id, s.name]));
 
     // custom values (definition label → display value)
