@@ -615,14 +615,20 @@ export function StationDetail({
               {/* Title & Motto */}
               <div className="min-w-0">
                 <h1
-                  className="font-display font-extrabold text-[22px] sm:text-[30px] md:text-[34px] text-white leading-tight tracking-tight"
-                  style={{ textShadow: "0 2px 12px rgba(0,0,0,0.9), 0 1px 3px rgba(0,0,0,0.8)" }}
+                  className="font-display font-extrabold text-[22px] sm:text-[30px] md:text-[34px] leading-tight tracking-tight"
+                  style={{
+                    color: "#ffffff",
+                    textShadow: "0 2px 16px rgba(0,0,0,1), 0 1px 4px rgba(0,0,0,1)",
+                  }}
                 >
                   {org.name || "Githurai Kimwi Association"}
                 </h1>
                 <p
-                  className="font-serif italic text-[14px] sm:text-[18px] text-[#fde68a] mt-1.5 font-bold tracking-wide"
-                  style={{ textShadow: "0 1px 8px rgba(0,0,0,0.9), 0 1px 2px rgba(0,0,0,0.7)" }}
+                  className="font-serif italic text-[14px] sm:text-[18px] mt-1.5 font-bold tracking-wide"
+                  style={{
+                    color: "#fde68a",
+                    textShadow: "0 1px 10px rgba(0,0,0,1), 0 1px 3px rgba(0,0,0,1)",
+                  }}
                 >
                   {org.motto || "Together for a Better Ride"}
                 </p>
