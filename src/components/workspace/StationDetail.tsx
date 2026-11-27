@@ -597,8 +597,8 @@ export function StationDetail({
               className="absolute inset-0 w-full h-full object-cover object-right sm:object-center select-none"
             />
 
-            {/* Left dark overlay so text and logo stand out crisply */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#070e1b]/95 via-[#070e1b]/80 sm:via-[#070e1b]/60 to-transparent" />
+            {/* Left dark overlay — strong enough so text is always crisp */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#070e1b] via-[#070e1b]/90 to-[#070e1b]/30" />
 
             {/* Association Logo + Name + Motto */}
             <div className="relative z-10 px-6 sm:px-8 py-8 sm:py-10 flex items-center gap-5 sm:gap-7">
@@ -614,10 +614,16 @@ export function StationDetail({
 
               {/* Title & Motto */}
               <div className="min-w-0">
-                <h1 className="font-display font-extrabold text-[22px] sm:text-[30px] md:text-[34px] text-white leading-tight tracking-tight drop-shadow-sm">
+                <h1
+                  className="font-display font-extrabold text-[22px] sm:text-[30px] md:text-[34px] text-white leading-tight tracking-tight"
+                  style={{ textShadow: "0 2px 12px rgba(0,0,0,0.9), 0 1px 3px rgba(0,0,0,0.8)" }}
+                >
                   {org.name || "Githurai Kimwi Association"}
                 </h1>
-                <p className="font-serif italic text-[14px] sm:text-[18px] text-[#fbbf24] mt-1.5 font-medium tracking-wide drop-shadow-sm">
+                <p
+                  className="font-serif italic text-[14px] sm:text-[18px] text-[#fde68a] mt-1.5 font-bold tracking-wide"
+                  style={{ textShadow: "0 1px 8px rgba(0,0,0,0.9), 0 1px 2px rgba(0,0,0,0.7)" }}
+                >
                   {org.motto || "Together for a Better Ride"}
                 </p>
               </div>
