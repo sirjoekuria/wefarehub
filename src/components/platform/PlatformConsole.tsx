@@ -243,10 +243,20 @@ export function PlatformConsole({ role }: { role: string }) {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-                  <StatCard label="Associations" value={data?.stats?.orgs ?? 0} />
+                  <StatCard label="Associations" value={data?.stats?.orgs ?? 0} sub="registered on platform" />
                   <StatCard label="Active subscriptions" value={data?.stats?.activeSubs ?? 0} tone="green" sub={`${data?.stats?.renewalDue ?? 0} renewal due`} />
-                  <StatCard label="Members · stations" value={`${data?.stats?.totalMembers ?? 0} · ${data?.stats?.totalStations ?? 0}`} />
-                  <StatCard label="Verified revenue" value={fmtKes(data?.stats?.revenueKes ?? 0)} tone="blue" />
+                  <StatCard
+                    label="Members · Stations"
+                    value={
+                      <span className="inline-flex items-center gap-2.5">
+                        <span>{data?.stats?.totalMembers ?? 0}</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--ink-faint)] opacity-50 shrink-0" />
+                        <span>{data?.stats?.totalStations ?? 0}</span>
+                      </span>
+                    }
+                    sub={`${data?.stats?.totalMembers ?? 0} members · ${data?.stats?.totalStations ?? 0} stations`}
+                  />
+                  <StatCard label="Verified revenue" value={fmtKes(data?.stats?.revenueKes ?? 0)} tone="blue" sub="total collected" />
                 </div>
 
                 {(data.pendingPayments ?? []).length > 0 ? (
