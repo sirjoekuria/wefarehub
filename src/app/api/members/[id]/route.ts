@@ -116,6 +116,24 @@ export async function PATCH(req: Request, { params }: Params) {
         set[k] = val;
       }
     }
+    if ("idImageUrl" in b) {
+      const nextIdImg = b.idImageUrl == null || String(b.idImageUrl).trim() === "" ? null : String(b.idImageUrl).trim();
+      if (m.idImageUrl && nextIdImg !== m.idImageUrl) {
+        throw new HttpError(409, "ID card / driving licence image cannot be changed once uploaded.");
+      }
+      if (!m.idImageUrl && nextIdImg) {
+        set.idImageUrl = nextIdImg;
+      }
+    }
+    for (const k of ["idType", "idNumber", "idName", "idDob", "idGender", "idIssuedAt", "idExpiryAt"] as const) {
+      if (k in b) {
+        const val = b[k] == null || String(b[k]).trim() === "" ? null : String(b[k]).trim();
+        // Allow filling missing ID metadata when no ID image was uploaded yet or field was blank
+        if (!m.idImageUrl || !m[k]) {
+          if (val !== null) set[k] = val;
+        }
+      }
+    }
     if ("status" in b) {
       const s = String(b.status);
       if (!["pending", "active", "suspended", "inactive", "transferred", "deceased", "archived"].includes(s))

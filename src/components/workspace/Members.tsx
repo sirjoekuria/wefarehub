@@ -43,6 +43,10 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
     dob: "",
     gender: "",
     nationalId: "",
+    photoUrl: "",
+    idImageUrl: "",
+    idType: "",
+    idNumber: "",
     bikeRegNo: "",
     bikeModel: "",
     bikeOwnership: "",
@@ -102,6 +106,10 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
       dob: m.dob ?? "",
       gender: m.gender ?? "",
       nationalId: m.nationalId ?? "",
+      photoUrl: m.photoUrl ?? "",
+      idImageUrl: m.idImageUrl ?? "",
+      idType: m.idType ?? "",
+      idNumber: m.idNumber ?? "",
       bikeRegNo: m.bikeRegNo ?? "",
       bikeModel: m.bikeModel ?? "",
       bikeOwnership: m.bikeOwnership ?? "",
@@ -109,6 +117,25 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
     });
     setError("");
     setMode("edit");
+  }
+
+  async function onEditImage(field: "photoUrl" | "idImageUrl", e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Please choose an image file (JPG, PNG, or WEBP).");
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Image is too large — maximum 3MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setEditForm((f) => ({ ...f, [field]: String(reader.result) }));
+    reader.onerror = () => setError("Could not read that image file.");
+    reader.readAsDataURL(file);
   }
 
   async function saveEdit() {
@@ -120,10 +147,34 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
     setBusy(true);
     setError("");
     try {
+      const payload: Record<string, unknown> = {
+        orgId: org.id,
+        firstName: editForm.firstName,
+        middleName: editForm.middleName,
+        surname: editForm.surname,
+        phone: editForm.phone,
+        altPhone: editForm.altPhone,
+        email: editForm.email,
+        area: editForm.area,
+        dob: editForm.dob,
+        gender: editForm.gender,
+        nationalId: editForm.nationalId,
+        photoUrl: editForm.photoUrl,
+        bikeRegNo: editForm.bikeRegNo,
+        bikeModel: editForm.bikeModel,
+        bikeOwnership: editForm.bikeOwnership,
+        existingQrId: editForm.existingQrId,
+      };
+      // Only allow uploading missing ID documents — never overwrite an existing ID image
+      if (!open.idImageUrl && editForm.idImageUrl) {
+        payload.idImageUrl = editForm.idImageUrl;
+        if (editForm.idType) payload.idType = editForm.idType;
+        if (editForm.idNumber) payload.idNumber = editForm.idNumber;
+      }
       const res = await fetch(`/api/members/${open.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgId: org.id, ...editForm }),
+        body: JSON.stringify(payload),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Update failed");
@@ -575,6 +626,97 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
                   ) : mode === "edit" ? (
                     <div className="space-y-3">
                       <div className="font-bold text-[13px] text-[var(--ink)]">Edit Member Details</div>
+
+                      {/* Passport Photo (editable) & ID Document (locked once uploaded) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[var(--line)] p-3 bg-[var(--paper)]">
+                        <div className="space-y-2">
+                          <div className="text-[11.5px] font-bold text-[var(--ink-soft)]">Passport Photo</div>
+                          <div className="flex items-center gap-2.5">
+                            {editForm.photoUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={editForm.photoUrl} alt="Passport" className="w-12 h-12 rounded-lg object-cover border border-[var(--line)] shrink-0" />
+                            ) : (
+                              <div className="w-12 h-12 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">
+                                None
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-1.5">
+                              <label className="rh-btn rh-btn-outline rh-btn-sm cursor-pointer">
+                                {editForm.photoUrl ? "Replace photo" : "Upload photo"}
+                                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onEditImage("photoUrl", e)} />
+                              </label>
+                              {editForm.photoUrl ? (
+                                <button
+                                  type="button"
+                                  className="rh-btn rh-btn-ghost rh-btn-sm text-red-600"
+                                  onClick={() => setEditForm({ ...editForm, photoUrl: "" })}
+                                >
+                                  Remove
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11.5px] font-bold text-[var(--ink-soft)]">ID Card / Driving Licence</span>
+                            {open.idImageUrl ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                                Locked
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                Missing
+                              </span>
+                            )}
+                          </div>
+
+                          {open.idImageUrl ? (
+                            <div className="flex items-center gap-2.5">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={open.idImageUrl} alt="ID" className="w-16 h-12 rounded-lg object-cover border border-[var(--line)] shrink-0" />
+                              <span className="text-[11px] text-[var(--ink-faint)] leading-snug">
+                                ID document is locked and cannot be changed once uploaded.
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2.5">
+                                {editForm.idImageUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={editForm.idImageUrl} alt="ID preview" className="w-16 h-12 rounded-lg object-cover border border-[var(--line)] shrink-0" />
+                                ) : null}
+                                <label className="rh-btn rh-btn-outline rh-btn-sm cursor-pointer">
+                                  {editForm.idImageUrl ? "Choose another" : "Upload missing ID"}
+                                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onEditImage("idImageUrl", e)} />
+                                </label>
+                              </div>
+                              {editForm.idImageUrl ? (
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <select
+                                    className="rh-input text-xs"
+                                    value={editForm.idType}
+                                    onChange={(e) => setEditForm({ ...editForm, idType: e.target.value })}
+                                  >
+                                    <option value="">ID type…</option>
+                                    <option value="national_id">National ID</option>
+                                    <option value="driving_licence">Driving Licence</option>
+                                    <option value="passport">Passport</option>
+                                  </select>
+                                  <input
+                                    className="rh-input text-xs"
+                                    placeholder="ID / DL number"
+                                    value={editForm.idNumber}
+                                    onChange={(e) => setEditForm({ ...editForm, idNumber: e.target.value })}
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <Field label="First name *">
                           <input className="rh-input" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} />
