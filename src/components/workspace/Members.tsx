@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
 import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDate, fmtDateTime, Avatar, PhoneLink, MailLink } from "@/components/rh-ui";
 import { IconSearch, IconCard, IconTransfer, IconDownload, IconX, IconStages, IconPlus, IconLink, IconCheck, IconUsers } from "@/components/icons";
+import { CsvImportModal } from "./CsvImportModal";
 
 type Member = {
   id: number; firstName: string; middleName: string | null; surname: string; phone: string | null; altPhone: string | null;
@@ -59,6 +60,7 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
   const [stationQuery, setStationQuery] = useState("");
   const [stationOpen, setStationOpen] = useState(false);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [selectedStationId, setSelectedStationId] = useState<number>(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -382,6 +384,15 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
           >
             <IconDownload className="w-4 h-4" /> CSV register
           </a>
+          {!isChair ? (
+            <button
+              type="button"
+              className="rh-btn rh-btn-outline"
+              onClick={() => setCsvImportOpen(true)}
+            >
+              Upload CSV
+            </button>
+          ) : null}
           <button
             className="rh-btn rh-btn-primary flex items-center gap-1.5 font-bold shadow-sm"
             onClick={() => {
@@ -1473,6 +1484,25 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
             </div>
           </div>
         </Modal>
+      ) : null}
+
+      {csvImportOpen ? (
+        <CsvImportModal
+          orgId={org.id}
+          stations={stations}
+          initialStationId={typeof stationFilter === "number" ? stationFilter : undefined}
+          onClose={() => setCsvImportOpen(false)}
+          onImported={() => {
+            load();
+            refresh();
+            if (!isChair) {
+              fetch(`/api/stations?orgId=${org.id}`, { cache: "no-store" })
+                .then((r) => r.json())
+                .then((d) => setStations(Array.isArray(d) ? d : []))
+                .catch(() => {});
+            }
+          }}
+        />
       ) : null}
     </div>
   );
