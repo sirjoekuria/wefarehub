@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Building2, Check, Info, Lock, Map, MapPin, ShieldCheck, Users } from "lucide-react";
 import type { Ctx } from "./ctx";
-import { Spinner, EmptyState, Modal, Field, ErrorNote, StatusPill } from "@/components/rh-ui";
+import { Spinner, EmptyState, Modal, Field, ErrorNote } from "@/components/rh-ui";
 import { IconPlus, IconLink, IconStages, IconX, IconCheck, IconSearch } from "@/components/icons";
 import { StationDetail } from "./StationDetail";
 import { LocationPickerFields } from "./LocationPickerFields";
 import { googleMapsDirectionsUrl } from "@/lib/geo";
 
 type Station = {
-  id: number; name: string; code: string; location: string | null; description: string | null;
+  id: number; name: string; code: string; location: string | null; locationUrl: string | null; description: string | null;
   isArchived: boolean; memberCount: number; activeMemberCount: number; pendingApplications: number;
   chairperson: string | null; secretary: string | null; deputy: string | null;
+  chairpersonUserId?: number | null; secretaryUserId?: number | null; deputyUserId?: number | null;
   latitude: number | null; longitude: number | null;
 };
 type Candidate = { id: number; memberId: number; fullName: string; phone: string; membershipNumber: string };
@@ -34,16 +36,16 @@ export function Stations({
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [edit, setEdit] = useState<Station | null>(null);
-  const [form, setForm] = useState({ name: "", code: "", location: "", description: "", latitude: "", longitude: "" });
+  const [form, setForm] = useState({ name: "", code: "", location: "", locationUrl: "", description: "", latitude: "", longitude: "" });
   const [officials, setOfficials] = useState({ chairpersonUserId: 0, secretaryUserId: 0, deputyUserId: 0 });
   const [candidates, setCandidates] = useState<Candidate[]>([]);
 
   // ── New: selected station for drill-down view ──
-  const [selectedStation, setSelectedStation] = useState<Station | null>(null);
+  const [selectedStationId, setSelectedStationId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
 
   const load = () => {
-    fetch(`/api/stations?orgId=${org.id}`)
+    fetch(`/api/stations?orgId=${org.id}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         setRows(Array.isArray(d) ? d : []);
@@ -84,7 +86,8 @@ export function Stations({
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Create failed");
       setCreateOpen(false);
-      setForm({ name: "", code: "", location: "", description: "", latitude: "", longitude: "" });
+      setForm({ name: "", code: "", location: "", locationUrl: "", description: "", latitude: "", longitude: "" });
+      load();
       refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed");
@@ -106,17 +109,19 @@ export function Stations({
           name: form.name,
           code: form.code,
           location: form.location,
+          locationUrl: form.locationUrl || null,
           description: form.description,
           latitude: form.latitude ? Number(form.latitude) : null,
           longitude: form.longitude ? Number(form.longitude) : null,
           chairpersonUserId: officials.chairpersonUserId || null,
           secretaryUserId: officials.secretaryUserId || null,
-          deputyUserId: officials.deputyUserId || null,
+          deputy_chairpersonUserId: officials.deputyUserId || null,
         }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Save failed");
       setEdit(null);
+      load();
       refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
@@ -153,6 +158,7 @@ export function Stations({
     name: "Kimwi Stage",
     code: "GKA-KM1",
     location: "Githurai, Nairobi County",
+    locationUrl: null,
     description: "Primary pickup point for Kimwi riders",
     isArchived: false,
     memberCount: 245,
@@ -165,6 +171,7 @@ export function Stations({
     longitude: null,
   };
 
+  const selectedStation = selectedStationId != null ? rows.find((r) => r.id === selectedStationId) ?? null : null;
   const activeStation =
     selectedStation ??
     (initialStationId ? rows.find((r) => r.id === initialStationId) ?? null : null) ??
@@ -179,7 +186,7 @@ export function Stations({
         isOfficer={isOfficer}
         isChair={!isOfficer}
         onBack={() => {
-          setSelectedStation(null);
+          setSelectedStationId(null);
           onClearInitialStation?.();
         }}
       />
@@ -189,8 +196,8 @@ export function Stations({
   return (
     <div className="w-full space-y-5">
       {/* ── Header: info text + search bar + New station button ── */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="text-[13px] text-[var(--ink-soft)] font-semibold flex-1 min-w-0">
+      <div className="rh-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="text-[13px] text-[var(--ink-soft)] font-semibold flex-1 min-w-[240px]">
           Every station belongs to this association only. A station can have at most <b>one active chairperson</b> (enforced in the database).
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -251,7 +258,7 @@ export function Stations({
         }
 
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-5">
             {filtered.map((s) => {
               const inv = invites[s.id];
               const active = inv && !inv.isRevoked && new Date(inv.expiresAt) > new Date();
@@ -267,15 +274,19 @@ export function Stations({
                       <div className="text-[11.5px] font-semibold text-[var(--ink-faint)]">
                         {s.code} · {s.location ?? "no location"} {s.isArchived ? "· archived" : ""}
                       </div>
-                      {s.latitude && s.longitude ? (
+                      {(s.latitude != null && s.longitude != null) || s.locationUrl ? (
                         <a
-                          href={googleMapsDirectionsUrl(s.latitude, s.longitude)}
+                          href={
+                            s.latitude != null && s.longitude != null
+                              ? googleMapsDirectionsUrl(s.latitude, s.longitude)
+                              : s.locationUrl!
+                          }
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--pine)] hover:underline mt-0.5"
                         >
-                          📍 Get Directions ↗
+                          📍 {s.latitude != null && s.longitude != null ? "Get Directions ↗" : "Open Map Link ↗"}
                         </a>
                       ) : null}
                     </div>
@@ -285,8 +296,12 @@ export function Stations({
                       className="rh-btn rh-btn-outline rh-btn-sm"
                       onClick={() => {
                         setEdit(s);
-                        setForm({ name: s.name, code: s.code, location: s.location ?? "", description: s.description ?? "", latitude: s.latitude != null ? String(s.latitude) : "", longitude: s.longitude != null ? String(s.longitude) : "" });
-                        setOfficials({ chairpersonUserId: 0, secretaryUserId: 0, deputyUserId: 0 });
+                        setForm({ name: s.name, code: s.code, location: s.location ?? "", locationUrl: s.locationUrl ?? "", description: s.description ?? "", latitude: s.latitude != null ? String(s.latitude) : "", longitude: s.longitude != null ? String(s.longitude) : "" });
+                        setOfficials({
+                          chairpersonUserId: s.chairpersonUserId ?? 0,
+                          secretaryUserId: s.secretaryUserId ?? 0,
+                          deputyUserId: s.deputyUserId ?? 0,
+                        });
                         setError("");
                       }}
                     >
@@ -321,7 +336,7 @@ export function Stations({
                 {/* ── View Station button — opens StationDetail drill-down ── */}
                 <button
                   className="rh-btn rh-btn-primary w-full justify-center font-bold"
-                  onClick={() => setSelectedStation(s)}
+                  onClick={() => setSelectedStationId(s.id)}
                 >
                   <IconStages className="w-4 h-4" />
                   Open Station
@@ -350,7 +365,10 @@ export function Stations({
             <LocationPickerFields
               latitude={form.latitude}
               longitude={form.longitude}
-              onChange={(lat, lng) => setForm({ ...form, latitude: lat, longitude: lng })}
+              locationUrl={form.locationUrl}
+              previewLabel={form.name || "New Station"}
+              onChange={(lat, lng) => setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))}
+              onLocationUrlChange={(url) => setForm((prev) => ({ ...prev, locationUrl: url }))}
             />
             <Field label="Description">
               <textarea className="rh-input min-h-[60px]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -366,84 +384,292 @@ export function Stations({
       ) : null}
 
       {edit ? (
-        <Modal title={`Manage · ${edit.name}`} onClose={() => setEdit(null)}>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Name">
-                <input className="rh-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              </Field>
-              <Field label="Code">
-                <input className="rh-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} />
-              </Field>
-            </div>
-            <Field label="Location (text address)">
-              <input className="rh-input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
-            </Field>
-            <LocationPickerFields
-              latitude={form.latitude}
-              longitude={form.longitude}
-              onChange={(lat, lng) => setForm({ ...form, latitude: lat, longitude: lng })}
-            />
-            <Field label="Description">
-              <textarea className="rh-input min-h-[60px]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            </Field>
+        <div
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 transition-opacity flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto"
+          onClick={() => setEdit(null)}
+        >
+          <div
+            aria-labelledby="station-modal-headline"
+            aria-modal="true"
+            className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200"
+            data-purpose="station-management-modal"
+            role="dialog"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <header className="px-6 py-5 border-b border-slate-100 bg-white sticky top-0 z-20 flex-shrink-0">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap text-xs font-semibold tracking-wide uppercase">
+                    <span className="text-slate-400">{org.code || org.name}</span>
+                    <span className="text-slate-300">•</span>
+                    <span className="text-slate-500">Terminal Config</span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                        edit.isArchived
+                          ? "bg-slate-100 text-slate-600 border-slate-200"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          edit.isArchived ? "bg-slate-400" : "bg-emerald-500 animate-pulse"
+                        }`}
+                      />
+                      {edit.isArchived ? "Archived Stage" : "Operational Stage"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <h1 className="text-2xl font-bold tracking-tight text-slate-900 truncate" id="station-modal-headline">
+                      {form.name || edit.name}
+                    </h1>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                      {form.code || edit.code}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  aria-label="Close modal"
+                  className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 shrink-0"
+                  type="button"
+                  onClick={() => setEdit(null)}
+                >
+                  <IconX className="w-5 h-5" />
+                </button>
+              </div>
 
-            <div className="pt-2 border-t border-[var(--line)]">
-              <div className="flex items-center justify-between mb-1">
-                <div className="rh-label font-bold text-[13px]">Station Officials ({edit.name})</div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--pine-soft)] text-[var(--pine-deep)]">
-                  {candidates.length} registered member{candidates.length === 1 ? "" : "s"} at this stage
+              {/* Quick Info Micro-Bar */}
+              <div className="mt-4 pt-3 border-t border-slate-100/80 flex items-center justify-between gap-2 flex-wrap text-xs text-slate-500">
+                <div className="flex items-center gap-4 flex-wrap min-w-0">
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Map className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">{form.location || "No address set"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate">{org.name}</span>
+                  </span>
+                </div>
+                <span className="inline-flex items-center text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-medium border border-emerald-100 shrink-0">
+                  {edit.activeMemberCount} Active Member{edit.activeMemberCount === 1 ? "" : "s"}
                 </span>
               </div>
-              <p className="text-[11.5px] text-[var(--ink-soft)] mb-3 leading-relaxed">
-                Per association rules, only registered members of <b>{edit.name}</b> can be appointed to leadership roles for this station.
-              </p>
+            </header>
 
-              {candidates.length === 0 ? (
-                <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/25 text-amber-900 text-[12px] space-y-1">
-                  <div className="font-bold flex items-center gap-1.5">
-                    <span>⚠️</span> No registered members at this station yet
+            {/* Modal Scrollable Body */}
+            <form
+              id="station-edit-form"
+              className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveEdit();
+              }}
+            >
+              {/* SECTION: Basic Station Identity */}
+              <section aria-labelledby="section-basic-info" className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" htmlFor="station-name">
+                      Station Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      id="station-name"
+                      className="w-full rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900 shadow-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 py-2.5 px-3 transition-colors"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder="e.g. EXIT 5"
+                      required
+                      type="text"
+                    />
                   </div>
-                  <div className="text-[11.5px] text-amber-800">
-                    Use the unique registration link <b>/join/{edit.code}</b> to register members to <b>{edit.name}</b> first. Once members are approved, they will appear here as available candidates.
+                  <div className="sm:col-span-1">
+                    <label
+                      className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+                      htmlFor="station-code"
+                    >
+                      <span>Station Code</span>
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    </label>
+                    <input
+                      id="station-code"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono font-semibold text-slate-700 shadow-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 py-2.5 px-3"
+                      value={form.code}
+                      onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                      required
+                      type="text"
+                    />
                   </div>
                 </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {(["chairperson", "secretary", "deputy"] as const).map((r) => (
-                    <div key={r} className="flex items-center gap-2.5">
-                      <div className="w-28 text-[12px] font-bold text-[var(--ink-soft)] capitalize">
-                        {r.replace("_", " ")}
-                      </div>
-                      <select
-                        className="rh-input !w-auto flex-1 font-medium text-xs"
-                        value={officials[`${r}UserId` as keyof typeof officials] as number}
-                        onChange={(e) =>
-                          setOfficials({ ...officials, [`${r}UserId`]: Number(e.target.value) })
-                        }
-                      >
-                        <option value={0}>Unassigned</option>
-                        {candidates.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.fullName} — {c.membershipNumber} ({c.phone})
-                          </option>
-                        ))}
-                      </select>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" htmlFor="station-address">
+                    Location (Text Address)
+                  </label>
+                  <div className="relative rounded-lg shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                      <MapPin className="w-4 h-4" />
                     </div>
-                  ))}
+                    <input
+                      id="station-address"
+                      className="w-full pl-9 pr-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 shadow-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 py-2.5 transition-colors"
+                      value={form.location}
+                      onChange={(e) => setForm({ ...form, location: e.target.value })}
+                      placeholder="Landmark, highway exit, or street address"
+                      type="text"
+                    />
+                  </div>
                 </div>
-              )}
-              <div className="mt-2.5 text-[11px] text-[var(--ink-faint)] font-semibold">
-                Note: A member can only serve as the active chairperson of one station at a time.
-              </div>
-            </div>
+              </section>
 
-            <div className="flex gap-2 pt-1">
-              <button className="rh-btn rh-btn-primary" disabled={busy} onClick={saveEdit}>Save changes</button>
-              <button className="rh-btn rh-btn-ghost" onClick={() => setEdit(null)}><IconX className="w-4 h-4" /> Cancel</button>
-            </div>
+              {/* SECTION: Exact Geolocation & Interactive Map Preview */}
+              <LocationPickerFields
+                latitude={form.latitude}
+                longitude={form.longitude}
+                locationUrl={form.locationUrl}
+                previewLabel={form.name || edit.name}
+                onChange={(lat, lng) => setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))}
+                onLocationUrlChange={(url) => setForm((prev) => ({ ...prev, locationUrl: url }))}
+              />
+
+              {/* SECTION: Description & Operational Notes */}
+              <section aria-labelledby="section-description">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    className="block text-xs font-bold uppercase tracking-wider text-slate-600"
+                    htmlFor="station-description"
+                    id="section-description"
+                  >
+                    Description &amp; Operational Notes
+                  </label>
+                  <span className="text-[11px] text-slate-400 font-mono">{form.description.length}/300 chars</span>
+                </div>
+                <textarea
+                  id="station-description"
+                  className="w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-800 shadow-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 p-3 leading-relaxed"
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="State the role of this stage, operational guidelines, or passenger dispatch protocols..."
+                />
+              </section>
+
+              {/* SECTION: Station Officials & Leadership Governance */}
+              <section aria-labelledby="officials-heading" className="pt-2 border-t border-slate-200/80 space-y-4" data-purpose="station-governance">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5" id="officials-heading">
+                      <Users className="w-4 h-4 text-emerald-700" />
+                      Station Officials ({form.name || edit.name})
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Per association rules, only registered members of <strong className="text-slate-700">{edit.name}</strong> can be appointed to leadership roles for this station.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    {candidates.length} registered member{candidates.length === 1 ? "" : "s"} at this stage
+                  </span>
+                </div>
+
+                <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/70">
+                  {(
+                    [
+                      { key: "chairperson", label: "Chairperson", currentName: edit.chairperson, currentId: edit.chairpersonUserId, dotClass: "bg-emerald-600" },
+                      { key: "secretary", label: "Secretary", currentName: edit.secretary, currentId: edit.secretaryUserId, dotClass: "bg-slate-400" },
+                      { key: "deputy", label: "Deputy", currentName: edit.deputy, currentId: edit.deputyUserId, dotClass: "bg-slate-400" },
+                    ] as const
+                  ).map((role) => {
+                    const fieldKey = `${role.key}UserId` as keyof typeof officials;
+                    const currentVal = officials[fieldKey];
+                    const hasFallback =
+                      role.currentId &&
+                      role.currentName &&
+                      !candidates.some((c) => c.id === role.currentId);
+                    return (
+                      <div key={role.key} className="grid grid-cols-1 sm:grid-cols-3 items-center gap-2">
+                        <label
+                          className="text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+                          htmlFor={`role-${role.key}`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${role.dotClass}`} />
+                          {role.label}
+                        </label>
+                        <div className="sm:col-span-2">
+                          <select
+                            id={`role-${role.key}`}
+                            className="w-full text-xs rounded-lg border border-slate-300 bg-white py-2 px-3 text-slate-700 shadow-xs focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-medium disabled:bg-slate-100 disabled:text-slate-400"
+                            disabled={candidates.length === 0 && !hasFallback}
+                            value={currentVal}
+                            onChange={(e) =>
+                              setOfficials({ ...officials, [fieldKey]: Number(e.target.value) })
+                            }
+                          >
+                            <option value={0}>
+                              {candidates.length === 0 && !hasFallback ? "No registered members yet" : "Unassigned"}
+                            </option>
+                            {hasFallback ? (
+                              <option value={role.currentId!}>{role.currentName} (Current)</option>
+                            ) : null}
+                            {candidates.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.fullName} — {c.membershipNumber} ({c.phone})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {candidates.length === 0 ? (
+                  <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/25 text-amber-900 text-xs space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <span>⚠️</span> No registered members at this station yet
+                    </div>
+                    <div className="text-[11.5px] text-amber-800">
+                      Use the unique registration link <b>/join/{edit.code.toLowerCase()}</b> to register members to <b>{edit.name}</b> first. Once members are approved, they will appear here as available candidates.
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-slate-100/80 px-3 py-2.5 rounded-lg border border-slate-200">
+                  <Info className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="font-semibold text-slate-800">Governance Policy:</strong> A member can only serve as the active chairperson of one terminal stage at a given time.
+                  </span>
+                </div>
+              </section>
+
+              {error ? <ErrorNote msg={error} /> : null}
+            </form>
+
+            {/* Modal Footer */}
+            <footer className="px-6 py-4 bg-slate-50 border-t border-slate-200/90 flex flex-col-reverse sm:flex-row items-center justify-between gap-3 flex-shrink-0">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Changes logged to {org.code || "association"} admin audit log</span>
+              </div>
+              <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                <button
+                  className="px-4 py-2.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 transition shadow-xs focus:outline-none focus:ring-2 focus:ring-slate-300"
+                  type="button"
+                  onClick={() => setEdit(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition hover:shadow focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1"
+                  form="station-edit-form"
+                  type="submit"
+                  disabled={busy}
+                >
+                  <Check className="w-4 h-4 text-emerald-100" />
+                  {busy ? "Saving…" : "Save changes"}
+                </button>
+              </div>
+            </footer>
           </div>
-        </Modal>
+        </div>
       ) : null}
     </div>
   );

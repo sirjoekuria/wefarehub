@@ -65,8 +65,8 @@ export function VerifyTab({ org }: Ctx) {
   const shareUrl = result?.membershipNumber ? `/verify/${result.membershipNumber}` : "";
 
   return (
-    <div className="max-w-xl mx-auto">
-      <div className="rh-card overflow-hidden shadow-lg">
+    <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="rh-card overflow-hidden shadow-lg lg:col-span-7 xl:col-span-8">
         <div className="px-6 pt-5 pb-4 flex items-center gap-3" style={{ background: "var(--org-secondary)" }}>
           <span
             className="w-10 h-10 rounded-xl flex items-center justify-center"
@@ -178,6 +178,27 @@ export function VerifyTab({ org }: Ctx) {
               </div>
             </div>
           ) : null}
+        </div>
+      </div>
+
+      <div className="rh-card p-5 sm:p-6 space-y-4 lg:col-span-5 xl:col-span-4">
+        <div className="font-display font-bold text-[15.5px]">How verification works</div>
+        <p className="text-[12.5px] text-[var(--ink-soft)] leading-relaxed">
+          Enter any membership number from an association card (for example <code className="font-mono font-bold">ROCS-0001</code> or <code className="font-mono font-bold">GKA-0001</code>) to confirm whether a rider is currently registered and active.
+        </p>
+        <div className="space-y-2.5 text-[12.5px] border-t border-[var(--line)] pt-4">
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-[var(--pine-soft)] text-[var(--pine-deep)] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+            <span className="text-[var(--ink-soft)]"><b className="text-[var(--ink)]">Instant lookup</b> — Tolerant matching accepts spaces, dashes, or missing leading zeros.</span>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-[var(--pine-soft)] text-[var(--pine-deep)] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+            <span className="text-[var(--ink-soft)]"><b className="text-[var(--ink)]">Authority-safe sharing</b> — Public verification links show only name, membership number, station, and status.</span>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-[var(--pine-soft)] text-[var(--pine-deep)] font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">3</span>
+            <span className="text-[var(--ink-soft)]"><b className="text-[var(--ink)]">Private documents stay protected</b> — Phone numbers, national IDs, and photos remain restricted to association officers.</span>
+          </div>
         </div>
       </div>
     </div>

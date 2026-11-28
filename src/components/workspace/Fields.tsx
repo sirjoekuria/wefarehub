@@ -92,13 +92,13 @@ export function Fields({ org, refreshKey, refresh }: Ctx) {
   if (!defs) return <Spinner />;
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="flex-1 text-[13px] text-[var(--ink-soft)] font-semibold">
+    <div className="w-full space-y-5">
+      <div className="rh-card p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex-1 min-w-[260px] text-[13px] text-[var(--ink-soft)] font-semibold">
           Current form version <b>v{org.formVersion}</b>. Disabling a field never deletes answers already submitted —
           applications keep the form version they were filed under.
         </div>
-        <button className="rh-btn rh-btn-primary" onClick={() => setAddOpen(true)}>
+        <button className="rh-btn rh-btn-primary shrink-0" onClick={() => setAddOpen(true)}>
           <IconPlus className="w-4 h-4" /> Add field
         </button>
       </div>

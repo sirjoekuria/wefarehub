@@ -15,29 +15,55 @@ export function isValidCoords(lat: number, lng: number): boolean {
   );
 }
 
+export function isLocationUrl(raw: string): boolean {
+  const s = raw.trim();
+  if (!/^https?:\/\//i.test(s)) return false;
+  try {
+    const u = new URL(s);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Extracts latitude and longitude from:
  * - Raw "lat, lng" strings (e.g. "-1.2014, 36.9125")
- * - Google Maps URLs containing @lat,lng, ?q=lat,lng, ?ll=lat,lng, destination=lat,lng, or !3dlat!4dlng
+ * - Google Maps / Apple Maps / OSM / geo: URLs containing @lat,lng, ?q=lat,lng,
+ *   ?ll=lat,lng, center=lat,lng, mlat=...&mlon=..., destination=lat,lng, or !3dlat!4dlng
  */
 export function parseCoordsFromInput(raw: string): Coords | null {
-  const s = raw.trim();
-  if (!s) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    // Keep original if malformed percent-encoding
+  }
+
+  const candidates = decoded === trimmed ? [trimmed] : [trimmed, decoded];
+  const coordPair = "(-?\\d+(?:\\.\\d+)?)\\s*[,+\\s]\\s*(-?\\d+(?:\\.\\d+)?)";
 
   const patterns = [
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
     /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-    /[?&](?:q|ll|query|destination)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    new RegExp(`[?&](?:q|ll|sll|center|query|destination)=(?:loc:)?${coordPair}`, "i"),
+    /[?&]mlat=(-?\d+(?:\.\d+)?)&mlon=(-?\d+(?:\.\d+)?)/i,
+    /^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i,
     /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/,
   ];
 
-  for (const re of patterns) {
-    const m = s.match(re);
-    if (m) {
-      const lat = Number(m[1]);
-      const lng = Number(m[2]);
-      if (isValidCoords(lat, lng)) {
-        return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+  for (const s of candidates) {
+    for (const re of patterns) {
+      const m = s.match(re);
+      if (m) {
+        const lat = Number(m[1]);
+        const lng = Number(m[2]);
+        if (isValidCoords(lat, lng)) {
+          return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+        }
       }
     }
   }

@@ -3,6 +3,8 @@ import { db, persistDb } from "@/db";
 import { pickupStations, stationOfficials, members } from "@/db/rh-schema";
 import { requireUser, requireOrgRole, assertEntitled, assertStation, audit, HttpError } from "@/lib/authz";
 import { fail, ok, qnum, body, orgIdOf } from "@/lib/rh-api";
+import { isLocationUrl, parseCoordsFromInput } from "@/lib/geo";
+import { resolveMapUrl } from "@/lib/geo-resolve";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export async function PATCH(req: Request, { params }: Params) {
     const access = await requireOrgRole(user.id, orgId, ["owner", "admin"]);
     await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS latitude double precision`);
     await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS longitude double precision`);
+    await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS location_url text`);
     const station = await assertStation(access, stationId);
     await assertEntitled(orgId);
 
@@ -32,12 +35,18 @@ export async function PATCH(req: Request, { params }: Params) {
       if (dup.length > 0) throw new HttpError(409, `Station code ${b.code} is already in use.`);
       set.code = b.code.trim();
     }
-    if ("location" in b) set.location = b.location ? String(b.location) : null;
+    if ("location" in b) set.location = b.location ? String(b.location).trim() : null;
+    if ("locationUrl" in b) {
+      set.locationUrl = b.locationUrl && String(b.locationUrl).trim() ? String(b.locationUrl).trim() : null;
+    } else if (typeof b.location === "string" && isLocationUrl(b.location)) {
+      set.locationUrl = b.location.trim();
+    }
+
     if ("latitude" in b || "longitude" in b) {
       const rawLat = b.latitude;
       const rawLng = b.longitude;
-      const lat = rawLat === undefined || rawLat === null || rawLat === "" ? null : Number(rawLat);
-      const lng = rawLng === undefined || rawLng === null || rawLng === "" ? null : Number(rawLng);
+      let lat = rawLat === undefined || rawLat === null || rawLat === "" ? null : Number(rawLat);
+      let lng = rawLng === undefined || rawLng === null || rawLng === "" ? null : Number(rawLng);
       if (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) {
         throw new HttpError(400, "Latitude must be between -90 and 90.");
       }
@@ -46,6 +55,20 @@ export async function PATCH(req: Request, { params }: Params) {
       }
       if ((lat === null) !== (lng === null)) {
         throw new HttpError(400, "Provide both latitude and longitude, or leave both blank.");
+      }
+      const urlCandidate = (set.locationUrl as string | null | undefined) ?? null;
+      if (lat === null && lng === null && urlCandidate) {
+        const direct = parseCoordsFromInput(urlCandidate);
+        if (direct) {
+          lat = direct.lat;
+          lng = direct.lng;
+        } else {
+          const resolved = await resolveMapUrl(urlCandidate);
+          if (resolved.coords) {
+            lat = resolved.coords.lat;
+            lng = resolved.coords.lng;
+          }
+        }
       }
       set.latitude = lat !== null ? Number(lat.toFixed(6)) : null;
       set.longitude = lng !== null ? Number(lng.toFixed(6)) : null;

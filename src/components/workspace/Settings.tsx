@@ -160,7 +160,7 @@ export function Settings({
         {error ? <div className="mt-3"><ErrorNote msg={error} /></div> : null}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       <div className="rh-card p-5 space-y-4 lg:col-span-7 xl:col-span-8">
         <div className="font-display font-bold text-[16px]">Branding & profile</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -228,9 +228,9 @@ export function Settings({
         </div>
       </div>
 
-      <div className="rh-card min-w-0 lg:col-span-5 xl:col-span-4">
+      <div className="rh-card min-w-0 lg:col-span-5 xl:col-span-4 flex flex-col">
         <div className="px-5 pt-4 pb-2 font-display font-bold text-[16px]">Audit trail</div>
-        <div className="max-h-[480px] overflow-y-auto">
+        <div className="max-h-[640px] flex-1 overflow-y-auto">
           {!audit ? (
             <Spinner />
           ) : audit.length === 0 ? (

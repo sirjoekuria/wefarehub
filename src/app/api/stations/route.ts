@@ -3,6 +3,8 @@ import { db, persistDb } from "@/db";
 import { pickupStations, stationOfficials, users, members, membershipApplications } from "@/db/rh-schema";
 import { requireUser, requireAccess, requireOrgRole, assertEntitled, assertCapacity, audit, HttpError } from "@/lib/authz";
 import { fail, ok, qnum, body, orgIdOf } from "@/lib/rh-api";
+import { isLocationUrl, parseCoordsFromInput } from "@/lib/geo";
+import { resolveMapUrl } from "@/lib/geo-resolve";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +13,7 @@ async function ensureStationGeoColumns() {
   if (geoEnsured) return;
   await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS latitude double precision`);
   await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS longitude double precision`);
+  await db.execute(sql`ALTER TABLE pickup_stations ADD COLUMN IF NOT EXISTS location_url text`);
   geoEnsured = true;
 }
 
@@ -33,6 +36,7 @@ async function stationRows(orgId: number, onlyStationId: number | null) {
     .select({
       stationId: stationOfficials.stationId,
       role: stationOfficials.role,
+      userId: stationOfficials.userId,
       name: users.fullName,
     })
     .from(stationOfficials)
@@ -68,6 +72,9 @@ async function stationRows(orgId: number, onlyStationId: number | null) {
       chairperson: officials.find((o) => o.role === "chairperson")?.name ?? null,
       secretary: officials.find((o) => o.role === "secretary")?.name ?? null,
       deputy: officials.find((o) => o.role === "deputy_chairperson")?.name ?? null,
+      chairpersonUserId: officials.find((o) => o.role === "chairperson")?.userId ?? null,
+      secretaryUserId: officials.find((o) => o.role === "secretary")?.userId ?? null,
+      deputyUserId: officials.find((o) => o.role === "deputy_chairperson")?.userId ?? null,
     };
   });
 }
@@ -95,15 +102,34 @@ export async function POST(req: Request) {
     await assertCapacity(orgId, "station");
 
     await ensureStationGeoColumns();
-    const { name, code, location, description, latitude, longitude } = await body<{
-      name?: string; code?: string; location?: string; description?: string;
+    const { name, code, location, locationUrl, description, latitude, longitude } = await body<{
+      name?: string; code?: string; location?: string; locationUrl?: string | null; description?: string;
       latitude?: number | string | null; longitude?: number | string | null;
     }>(req);
     if (!name || !code) throw new HttpError(400, "Station name and code are required.");
-    const lat = parseCoord(latitude, -90, 90, "Latitude");
-    const lng = parseCoord(longitude, -180, 180, "Longitude");
+    let lat = parseCoord(latitude, -90, 90, "Latitude");
+    let lng = parseCoord(longitude, -180, 180, "Longitude");
     if ((lat === null) !== (lng === null)) {
       throw new HttpError(400, "Provide both latitude and longitude, or leave both blank.");
+    }
+    const cleanLocationUrl =
+      typeof locationUrl === "string" && locationUrl.trim()
+        ? locationUrl.trim()
+        : typeof location === "string" && isLocationUrl(location)
+          ? location.trim()
+          : null;
+    if (lat === null && lng === null && cleanLocationUrl) {
+      const direct = parseCoordsFromInput(cleanLocationUrl);
+      if (direct) {
+        lat = direct.lat;
+        lng = direct.lng;
+      } else {
+        const resolved = await resolveMapUrl(cleanLocationUrl);
+        if (resolved.coords) {
+          lat = resolved.coords.lat;
+          lng = resolved.coords.lng;
+        }
+      }
     }
     const dup = await db
       .select()
@@ -118,6 +144,7 @@ export async function POST(req: Request) {
         name: String(name),
         code: String(code),
         location: location ? String(location) : null,
+        locationUrl: cleanLocationUrl,
         latitude: lat,
         longitude: lng,
         description: description ? String(description) : null,

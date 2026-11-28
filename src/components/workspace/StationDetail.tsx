@@ -20,6 +20,7 @@ type StationSummary = {
   name: string;
   code: string;
   location: string | null;
+  locationUrl?: string | null;
   description: string | null;
   isArchived: boolean;
   memberCount: number;
@@ -83,6 +84,7 @@ function ProfilePhoto({
   roundedClass = "rounded-xl",
   fallbackBg = "bg-slate-100 text-slate-700",
   eager = false,
+  onExpand,
 }: {
   src: string | null | undefined;
   alt: string;
@@ -91,35 +93,66 @@ function ProfilePhoto({
   roundedClass?: string;
   fallbackBg?: string;
   eager?: boolean;
+  onExpand?: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const showImage = Boolean(src) && !failed;
+  const clickable = showImage && Boolean(onExpand);
 
-  return (
-    <div className={`relative ${sizeClass} ${roundedClass} overflow-hidden shrink-0 border border-slate-200/90 shadow-xs bg-slate-50`}>
+  const content = (
+    <div
+      className={`relative ${sizeClass} ${roundedClass} overflow-hidden shrink-0 border border-slate-200/90 shadow-xs bg-slate-50 ${
+        clickable ? "group cursor-zoom-in ring-offset-2 transition-transform hover:scale-[1.03] hover:ring-2 hover:ring-blue-500/40" : ""
+      }`}
+    >
       {showImage && !loaded ? (
         <div className="skeleton absolute inset-0" aria-hidden="true" />
       ) : null}
       {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src!}
-          alt={alt}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`w-full h-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
-        />
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src!}
+            alt={alt}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            className={`w-full h-full object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
+          />
+          {clickable ? (
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-900/0 group-hover:bg-slate-900/30 transition-colors">
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-800 shadow-sm">
+                View
+              </span>
+            </span>
+          ) : null}
+        </>
       ) : (
-        <span className={`w-full h-full flex items-center justify-center font-bold text-[19px] ${fallbackBg}`}>
+        <span className={`w-full h-full flex items-center justify-center font-bold text-[22px] ${fallbackBg}`}>
           {initials || "?"}
         </span>
       )}
     </div>
   );
+
+  if (clickable) {
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        title={`Click to enlarge ${alt}'s photo`}
+        aria-label={`Enlarge ${alt}'s photo`}
+        className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return content;
 }
 
 // ─────────────────────────── MemberPhotoCard ───────────────────────────
@@ -127,22 +160,34 @@ function ProfilePhoto({
 function MemberPhotoCard({
   member,
   onViewDetails,
+  onExpandPhoto,
 }: {
   member: StationMemberCard;
   onViewDetails: (m: StationMemberCard) => void;
+  onExpandPhoto: (photo: { src: string; title: string; subtitle?: string }) => void;
 }) {
   const fullName = [member.firstName, member.middleName, member.surname].filter(Boolean).join(" ");
   const displayNumber = member.membershipNumber ?? member.existingQrId ?? "GKA001";
   const initials = [member.firstName[0], member.surname[0]].filter(Boolean).join("").toUpperCase();
 
   return (
-    <div className="rh-card p-4 sm:p-5 flex flex-col items-center gap-3">
+    <div className="rh-card p-5 sm:p-6 flex flex-col items-center gap-3.5">
       <ProfilePhoto
         src={member.photoUrl}
         alt={fullName}
         initials={initials}
-        sizeClass="w-24 h-24"
+        sizeClass="w-32 h-32"
         roundedClass="rounded-full"
+        onExpand={
+          member.photoUrl
+            ? () =>
+                onExpandPhoto({
+                  src: member.photoUrl!,
+                  title: fullName,
+                  subtitle: `#${displayNumber}`,
+                })
+            : undefined
+        }
       />
 
       <div className="text-center min-w-0 w-full">
@@ -501,6 +546,7 @@ export function StationDetail({
   const [memberPage, setMemberPage] = useState(1);
   const [pageSize, setPageSize] = useState(24);
   const [selectedMember, setSelectedMember] = useState<StationMemberCard | null>(null);
+  const [expandedPhoto, setExpandedPhoto] = useState<{ src: string; title: string; subtitle?: string } | null>(null);
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -546,7 +592,7 @@ export function StationDetail({
       pageSize: String(pageSize),
     });
     if (debouncedSearch.trim()) qs.set("q", debouncedSearch.trim());
-    fetch(`/api/stations/${station.id}/members?${qs}`)
+    fetch(`/api/stations/${station.id}/members?${qs}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (d?.error) throw new Error(d.error);
@@ -674,36 +720,6 @@ export function StationDetail({
             </div>
           </div>
 
-          {/* ── 2b. Station GPS Map ── */}
-          {station.latitude && station.longitude ? (
-            <div className="rh-card overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--line)]">
-                <div className="font-display font-bold text-[14px] flex items-center gap-2 text-slate-800">
-                  <IconMapPin className="w-4 h-4 text-[var(--pine)]" /> Station Location
-                </div>
-                <a
-                  href={googleMapsDirectionsUrl(station.latitude, station.longitude)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rh-btn rh-btn-outline rh-btn-sm"
-                >
-                  Get Directions ↗
-                </a>
-              </div>
-              <iframe
-                src={openStreetMapEmbedUrl(station.latitude, station.longitude)}
-                className="w-full h-[220px] border-0"
-                loading="lazy"
-                title="Station location"
-              />
-            </div>
-          ) : (
-            <div className="rh-card p-4 flex items-center gap-3 text-[13px] text-[var(--ink-soft)]">
-              <IconMapPin className="w-4 h-4 text-slate-400" />
-              <span>No GPS pin set yet. Edit this station to add exact coordinates.</span>
-            </div>
-          )}
-
           {/* ── 3. Two Prominent CTA Action Cards: Officials & Members ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Officials CTA Card */}
@@ -793,50 +809,101 @@ export function StationDetail({
             </div>
           </div>
 
-          {/* ── 5. Quick Access info box ── */}
-          <div className="rounded-2xl border border-blue-200/80 bg-[#eef5fc] p-4 flex items-start gap-3.5">
-            <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-              i
-            </span>
-            <div>
-              <div className="font-bold text-[13.5px] text-blue-900">Quick Access</div>
-              <div className="text-[12px] text-blue-700 mt-0.5 font-medium">
-                Use the buttons above to view officials or members of this station.
+          {/* ── 5. Location & Recent Activity (balanced two-column desktop grid) ── */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <div className="xl:col-span-7 flex flex-col gap-5 min-w-0">
+              {station.latitude != null && station.longitude != null ? (
+                <div className="rh-card overflow-hidden flex-1 flex flex-col">
+                  <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--line)]">
+                    <div className="font-display font-bold text-[14px] flex items-center gap-2 text-slate-800">
+                      <IconMapPin className="w-4 h-4 text-[var(--pine)]" /> Station Location
+                    </div>
+                    <a
+                      href={googleMapsDirectionsUrl(station.latitude, station.longitude)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rh-btn rh-btn-outline rh-btn-sm"
+                    >
+                      Get Directions ↗
+                    </a>
+                  </div>
+                  <iframe
+                    src={openStreetMapEmbedUrl(station.latitude, station.longitude)}
+                    className="w-full h-[240px] flex-1 border-0"
+                    loading="lazy"
+                    title="Station location"
+                  />
+                </div>
+              ) : station.locationUrl ? (
+                <div className="rh-card p-4 flex items-center justify-between gap-3 text-[13px] text-[var(--ink-soft)]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <IconMapPin className="w-4 h-4 text-[var(--pine)] shrink-0" />
+                    <span className="truncate font-medium">{station.locationUrl}</span>
+                  </div>
+                  <a
+                    href={station.locationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rh-btn rh-btn-outline rh-btn-sm shrink-0"
+                  >
+                    Open Map Link ↗
+                  </a>
+                </div>
+              ) : (
+                <div className="rh-card p-4 flex items-center gap-3 text-[13px] text-[var(--ink-soft)]">
+                  <IconMapPin className="w-4 h-4 text-slate-400" />
+                  <span>No GPS pin set yet. Edit this station to add exact coordinates.</span>
+                </div>
+              )}
+
+              {/* Quick Access info box */}
+              <div className="rounded-2xl border border-blue-200/80 bg-[#eef5fc] p-4 flex items-start gap-3.5">
+                <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+                  i
+                </span>
+                <div>
+                  <div className="font-bold text-[13.5px] text-blue-900">Quick Access</div>
+                  <div className="text-[12px] text-blue-700 mt-0.5 font-medium">
+                    Use the buttons above to view officials or members of this station.
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* ── 6. Recent Activity Section ── */}
-          <div className="rh-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-[15px] text-slate-800 flex items-center gap-2">
-                <IconClock className="w-4 h-4 text-slate-500" /> Recent Activity
-              </h3>
-              <button
-                onClick={() => setTab("members")}
-                className="text-[12px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
-              >
-                View All →
-              </button>
-            </div>
-            <div className="space-y-3">
-              {[
-                { name: "Mary Njeri", action: "joined the station", time: "2 hours ago", avatar: "MN" },
-                { name: "Peter Kamau", action: "approved", time: "3 hours ago", avatar: "PK" },
-                { name: "Jane Wanjiru", action: "transferred to this station", time: "1 day ago", avatar: "JW" },
-              ].map((act, i) => (
-                <div key={i} className="flex items-center justify-between gap-3 text-[13px] py-1 border-b border-slate-100 last:border-0">
-                  <div className="flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs shrink-0">
-                      {act.avatar}
-                    </span>
-                    <span className="font-medium text-slate-800">
-                      <strong className="font-bold">{act.name}</strong> {act.action}
-                    </span>
-                  </div>
-                  <span className="text-[11.5px] font-semibold text-slate-400 shrink-0">{act.time}</span>
+            {/* Recent Activity Section */}
+            <div className="rh-card p-5 space-y-4 xl:col-span-5 flex flex-col justify-between min-w-0">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-display font-bold text-[15px] text-slate-800 flex items-center gap-2">
+                    <IconClock className="w-4 h-4 text-slate-500" /> Recent Activity
+                  </h3>
+                  <button
+                    onClick={() => setTab("members")}
+                    className="text-[12px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                  >
+                    View All →
+                  </button>
                 </div>
-              ))}
+                <div className="space-y-3">
+                  {[
+                    { name: "Mary Njeri", action: "joined the station", time: "2 hours ago", avatar: "MN" },
+                    { name: "Peter Kamau", action: "approved", time: "3 hours ago", avatar: "PK" },
+                    { name: "Jane Wanjiru", action: "transferred to this station", time: "1 day ago", avatar: "JW" },
+                  ].map((act, i) => (
+                    <div key={i} className="flex items-center justify-between gap-3 text-[13px] py-1.5 border-b border-slate-100 last:border-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs shrink-0">
+                          {act.avatar}
+                        </span>
+                        <span className="font-medium text-slate-800 truncate">
+                          <strong className="font-bold">{act.name}</strong> {act.action}
+                        </span>
+                      </div>
+                      <span className="text-[11.5px] font-semibold text-slate-400 shrink-0">{act.time}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -894,9 +961,9 @@ export function StationDetail({
             </button>
           </div>
 
-          {/* Officials Grid (4 columns) */}
+          {/* Officials Grid (4-5 columns) */}
           {officialsLoading ? (
-            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="rh-card p-5 flex flex-col items-center gap-3">
                   <div className="skeleton w-24 h-24 rounded-full" />
@@ -921,7 +988,7 @@ export function StationDetail({
               />
             </div>
           ) : officials ? (
-            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4">
               {officials.map((o) => (
                 <OfficialPhotoCard
                   key={o.id}
@@ -1001,12 +1068,12 @@ export function StationDetail({
             </button>
           </div>
 
-          {/* Members Grid (4 columns) */}
+          {/* Members Grid */}
           {membersLoading ? (
-            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="rh-card p-5 flex flex-col items-center gap-3">
-                  <div className="skeleton w-24 h-24 rounded-full" />
+                <div key={i} className="rh-card p-5 sm:p-6 flex flex-col items-center gap-3.5">
+                  <div className="skeleton w-32 h-32 rounded-full" />
                   <div className="skeleton w-28 h-4 rounded" />
                   <div className="skeleton w-20 h-4 rounded" />
                   <div className="skeleton w-full h-9 rounded-xl" />
@@ -1029,9 +1096,14 @@ export function StationDetail({
             </div>
           ) : membersPage ? (
             <>
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
                 {membersPage.items.map((m) => (
-                  <MemberPhotoCard key={m.id} member={m} onViewDetails={setSelectedMember} />
+                  <MemberPhotoCard
+                    key={m.id}
+                    member={m}
+                    onViewDetails={setSelectedMember}
+                    onExpandPhoto={setExpandedPhoto}
+                  />
                 ))}
               </div>
 
@@ -1082,6 +1154,46 @@ export function StationDetail({
           onUpdated={loadMembers}
           onClose={() => setSelectedMember(null)}
         />
+      )}
+
+      {expandedPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
+          onClick={() => setExpandedPhoto(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Expanded photo of ${expandedPhoto.title}`}
+        >
+          <div
+            className="relative max-w-2xl w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50/70">
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-[15px] text-slate-900 truncate">{expandedPhoto.title}</h3>
+                {expandedPhoto.subtitle ? (
+                  <p className="text-xs font-mono font-semibold text-emerald-700">{expandedPhoto.subtitle}</p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpandedPhoto(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition-colors"
+                aria-label="Close photo preview"
+              >
+                <IconX className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-950/5 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={expandedPhoto.src}
+                alt={expandedPhoto.title}
+                className="max-h-[75vh] w-auto max-w-full object-contain rounded-xl shadow-md"
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

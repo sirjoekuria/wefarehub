@@ -43,7 +43,7 @@ export function SuspendedCard({
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center">
-      <div className="w-full max-w-xl rh-card overflow-hidden shadow-xl">
+      <div className="w-full max-w-3xl rh-card overflow-hidden shadow-xl">
         <div className="h-1.5" style={{ background: "var(--danger)" }} />
         <div className="p-6 sm:p-8">
           <div className="flex items-start gap-4">

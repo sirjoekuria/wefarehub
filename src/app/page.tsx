@@ -46,7 +46,7 @@ export default async function Landing() {
   return (
     <div className="min-h-screen overflow-x-hidden">
       <header className="border-b border-[var(--line)] bg-white/85 backdrop-blur sticky top-0 z-40">
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <span className="w-10 h-10 rounded-xl bg-[var(--pine-deep)] text-[var(--amber)] flex items-center justify-center shrink-0">
               <IconBike className="w-6 h-6" />
@@ -80,7 +80,7 @@ export default async function Landing() {
       </header>
 
       {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-5 pt-10 sm:pt-16 pb-10 sm:pb-14 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-10 sm:gap-12 items-center">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 sm:pt-16 pb-10 sm:pb-14 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-10 sm:gap-12 items-center">
         <div>
           <div className="inline-flex flex-wrap items-center gap-2 rh-pill mb-5 !whitespace-normal max-w-full" style={{ background: "var(--pine-soft)", color: "var(--pine-deep)" }}>
             <span className="dot shrink-0" /> Kenya · Multi-tenant Platform · 2-in-1 Operating System
@@ -170,7 +170,7 @@ export default async function Landing() {
       </section>
 
       {/* 2-Systems-in-1 Showcase Card */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-5 py-6">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
         <div className="rh-card p-6 sm:p-8 bg-gradient-to-br from-[#101b14] via-[#14291e] to-[#0e3b23] text-white">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
@@ -201,7 +201,7 @@ export default async function Landing() {
       </section>
 
       <section className="border-y border-[var(--line)] bg-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 py-8 sm:py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
           <div className="rh-label mb-6">How approval works</div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {steps.map((s, i) => (
@@ -220,7 +220,7 @@ export default async function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 sm:px-5 py-10 sm:py-14">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
         <div className="rh-label mb-6">Built for the whole association</div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {features.map((f) => (
@@ -238,7 +238,7 @@ export default async function Landing() {
       </section>
 
       <footer className="border-t border-[var(--line)] bg-[var(--pine-deep)] text-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 py-6 sm:py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
             <div className="font-display font-bold text-[15px]">RiderHub 360 & Stanriders Welfare Hub</div>
             <div className="text-[12px] opacity-70 break-words">

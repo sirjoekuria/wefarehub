@@ -259,9 +259,9 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
       ) : null}
 
       {/* main content area */}
-      <div className="min-w-0 flex flex-col">
+      <div className="min-w-0 flex flex-col min-h-screen">
         {/* Top Header bar matching design */}
-        <header className="h-[60px] border-b border-slate-200/80 bg-white/85 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)]">
+        <header className="h-[60px] border-b border-slate-200/80 bg-white/85 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)]">
           {/* Left: Hamburger menu + Association selector dropdown */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
@@ -492,7 +492,7 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
         </header>
 
         {/* Main Workspace Body */}
-        <main className="p-4 sm:p-6 w-full max-w-7xl mx-auto" onClick={() => {
+        <main className="p-4 sm:p-6 lg:px-8 w-full flex-1" onClick={() => {
           if (bellOpen) setBellOpen(false);
           if (switchOpen) setSwitchOpen(false);
           if (profileOpen) setProfileOpen(false);

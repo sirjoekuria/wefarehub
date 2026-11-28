@@ -95,7 +95,7 @@ export default async function JoinPage({ params }: Params) {
       orgName={org.name}
       motto={org.motto}
     >
-      <div className="max-w-xl mx-auto">
+      <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-3 mb-5">
           <span
             className="w-11 h-11 rounded-xl flex items-center justify-center font-display font-bold text-white text-[15px]"
@@ -133,7 +133,7 @@ export default async function JoinPage({ params }: Params) {
           />
         </div>
 
-        <p className="mt-4 text-[11.5px] text-[var(--ink-faint)] leading-relaxed max-w-xl">
+        <p className="mt-4 text-[11.5px] text-[var(--ink-faint)] leading-relaxed">
           Data protection notice: your details are processed for membership administration of {org.name}
           (Kenya Data Protection Act, 2019). Fields marked * are required. You may request correction or
           deletion of your data through the association.
@@ -160,7 +160,7 @@ function Shell({
     >
       <div className="h-2" style={{ background: `linear-gradient(90deg, ${primary ?? "var(--pine)"}, ${accent ?? "var(--amber)"})` }} />
       <header className="bg-white border-b border-[var(--line)]">
-        <div className="max-w-5xl mx-auto px-5 h-14 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

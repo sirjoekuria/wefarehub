@@ -171,7 +171,19 @@ export async function PATCH(req: Request, { params }: Params) {
       },
     });
     await persistDb();
-    return ok({ ok: true });
+    const [updated] = await db.select().from(members).where(eq(members.id, memberId));
+    const [stationRow] = updated
+      ? await db.select({ name: pickupStations.name }).from(pickupStations).where(eq(pickupStations.id, updated.stationId))
+      : [];
+    return ok({
+      ok: true,
+      member: updated
+        ? {
+            ...updated,
+            stationName: stationRow?.name ?? "—",
+          }
+        : null,
+    });
   } catch (e) {
     return fail(e);
   }

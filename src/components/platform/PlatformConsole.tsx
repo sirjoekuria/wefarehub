@@ -40,6 +40,10 @@ export function PlatformConsole({ role }: { role: string }) {
   const [detail, setDetail] = useState<{ name: string; d: Detail } | null>(null);
   const [planEdit, setPlanEdit] = useState<Overview["plans"][number] | null>(null);
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Overview["orgs"][number] | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const workspaceSlug = data?.orgs?.[0]?.slug || "githurai-kimwi-association";
   const workspaceHref = `/w/${workspaceSlug}`;
@@ -114,6 +118,28 @@ export function PlatformConsole({ role }: { role: string }) {
       setDetail({ name: o.name, d });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
+    }
+  }
+
+  async function deleteOrg() {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const res = await fetch(`/api/platform/orgs/${deleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: deleteConfirm.trim() }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error ?? "Failed to delete association.");
+      setDeleteTarget(null);
+      setDeleteConfirm("");
+      await load();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "Failed to delete association.");
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -325,15 +351,27 @@ export function PlatformConsole({ role }: { role: string }) {
                               Inspect <IconChevron className="w-3.5 h-3.5" />
                             </button>
                             {isSuper ? (
-                              o.status === "suspended" ? (
-                                <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => act(o.id, "reinstate", { reason: "Reinstated from console" })}>
-                                  Reinstate
+                              <>
+                                {o.status === "suspended" ? (
+                                  <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => act(o.id, "reinstate", { reason: "Reinstated from console" })}>
+                                    Reinstate
+                                  </button>
+                                ) : (
+                                  <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => act(o.id, "suspend", { reason: "Suspended from console" })}>
+                                    Suspend
+                                  </button>
+                                )}
+                                <button
+                                  className="rh-btn rh-btn-danger rh-btn-sm"
+                                  onClick={() => {
+                                    setDeleteTarget(o);
+                                    setDeleteConfirm("");
+                                    setDeleteError("");
+                                  }}
+                                >
+                                  Delete
                                 </button>
-                              ) : (
-                                <button className="rh-btn rh-btn-danger rh-btn-sm" onClick={() => act(o.id, "suspend", { reason: "Suspended from console" })}>
-                                  Suspend
-                                </button>
-                              )
+                              </>
                             ) : null}
                           </td>
                         </tr>
@@ -385,7 +423,7 @@ export function PlatformConsole({ role }: { role: string }) {
                 Couldn't load plans. Please reload the page.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-5">
                 {data.plans.map((p) => (
                   <div key={p.id} className="rh-card p-5">
                     <div className="flex items-center justify-between">
@@ -509,6 +547,63 @@ export function PlatformConsole({ role }: { role: string }) {
             plan={data?.plans?.find((p) => p.id === planEdit.id) ?? planEdit}
             onSaved={() => { setPlanEdit(null); load(); }}
           />
+        </Modal>
+      ) : null}
+
+      {deleteTarget ? (
+        <Modal
+          title={`Delete association · ${deleteTarget.name}`}
+          onClose={() => { if (!deleteBusy) setDeleteTarget(null); }}
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl border border-red-200 bg-red-50/90 p-4 text-[13px] text-red-900 space-y-1.5">
+              <div className="font-bold">This action cannot be undone.</div>
+              <p className="text-[12.5px] leading-relaxed text-red-800">
+                Permanently deleting <b>{deleteTarget.name}</b> (<code className="font-mono">{deleteTarget.slug}</code>) will erase all{" "}
+                <b>{deleteTarget.stations}</b> station{deleteTarget.stations === 1 ? "" : "s"}, <b>{deleteTarget.members}</b> member{deleteTarget.members === 1 ? "" : "s"},
+                applications, transfers, digital cards, custom fields, announcements, and subscription history.
+              </p>
+            </div>
+
+            <label className="block">
+              <div className="rh-label mb-1.5">
+                Type <span className="font-mono text-[var(--ink)]">{deleteTarget.name}</span> or{" "}
+                <span className="font-mono text-[var(--ink)]">{deleteTarget.slug}</span> to confirm
+              </div>
+              <input
+                className="rh-input"
+                placeholder={deleteTarget.name}
+                value={deleteConfirm}
+                onChange={(e) => setDeleteConfirm(e.target.value)}
+                disabled={deleteBusy}
+              />
+            </label>
+
+            {deleteError ? <ErrorNote msg={deleteError} /> : null}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                className="rh-btn rh-btn-outline"
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="rh-btn !bg-red-600 hover:!bg-red-700 text-white font-bold disabled:opacity-50"
+                type="button"
+                disabled={
+                  deleteBusy ||
+                  (deleteConfirm.trim().toLowerCase() !== deleteTarget.name.trim().toLowerCase() &&
+                    deleteConfirm.trim().toLowerCase() !== deleteTarget.slug.trim().toLowerCase())
+                }
+                onClick={deleteOrg}
+              >
+                {deleteBusy ? "Deleting…" : "Delete permanently"}
+              </button>
+            </div>
+          </div>
         </Modal>
       ) : null}
     </div>

@@ -66,71 +66,91 @@ export function Reports({ org, isChair, isOfficer, stationFilter, refreshKey }: 
         />
       </div>
 
-      {isChair ? null : (
-        <div className="rh-card">
-          <div className="px-5 pt-4 pb-2 flex items-center gap-2">
-            <IconTransfer className="w-4 h-4 text-[var(--ink-faint)]" />
-            <div className="font-display font-bold text-[15px]">Transfer log</div>
+      {isChair ? (
+        <div className="rh-card p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <IconBell className="w-4 h-4 text-[var(--ink-faint)]" />
+            <div className="font-display font-bold text-[15px]">Publish an announcement</div>
           </div>
-          {!transfers ? (
-            <Spinner />
-          ) : transfers.length === 0 ? (
-            <EmptyState title="No transfers yet" body="Transfers requested from the Members tab appear here with their approval state." />
-          ) : (
-            <div className="overflow-x-auto">
-            <table className="rh-table min-w-[640px]">
-              <thead>
-                <tr>
-                  <th>Member</th>
-                  <th>Route</th>
-                  <th>Reason</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transfers.map((t) => (
-                  <tr key={t.id}>
-                    <td>
-                      <div className="font-bold">{t.memberName}</div>
-                      <div className="font-mono text-[11px] text-[var(--ink-faint)]">{t.membershipNumber}</div>
-                    </td>
-                    <td className="text-[var(--ink-soft)]">
-                      {t.fromStation} → <b>{t.toStation}</b>
-                    </td>
-                    <td className="text-[var(--ink-soft)] max-w-[200px]">{t.reason}</td>
-                    <td><StatusPill status={t.status} /></td>
-                    <td className="text-[12px] text-[var(--ink-soft)]">{fmtDateTime(t.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="rh-card p-5">
-        <div className="flex items-center gap-2 mb-3">
-          <IconBell className="w-4 h-4 text-[var(--ink-faint)]" />
-          <div className="font-display font-bold text-[15px]">Publish an announcement</div>
-        </div>
-        <div className="space-y-3">
-          <input className="rh-input" placeholder="Title" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} />
-          <textarea className="rh-input min-h-[80px]" placeholder="Message to members…" value={annBody} onChange={(e) => setAnnBody(e.target.value)} />
-          <div className="flex items-center gap-3">
-            <button className="rh-btn rh-btn-primary" disabled={busy || !annTitle.trim() || !annBody.trim()} onClick={publishAnnouncement}>
-              Publish
-            </button>
-            {isChair ? (
+          <div className="space-y-3">
+            <input className="rh-input" placeholder="Title" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} />
+            <textarea className="rh-input min-h-[100px]" placeholder="Message to members…" value={annBody} onChange={(e) => setAnnBody(e.target.value)} />
+            <div className="flex flex-wrap items-center gap-3">
+              <button className="rh-btn rh-btn-primary" disabled={busy || !annTitle.trim() || !annBody.trim()} onClick={publishAnnouncement}>
+                Publish
+              </button>
               <span className="text-[11.5px] text-[var(--ink-faint)] font-semibold">
                 As chairperson, announcements are scoped to your station automatically.
               </span>
-            ) : null}
+            </div>
+            {error ? <ErrorNote msg={error} /> : null}
           </div>
-          {error ? <ErrorNote msg={error} /> : null}
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="rh-card min-w-0 lg:col-span-7 xl:col-span-8">
+            <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <IconTransfer className="w-4 h-4 text-[var(--ink-faint)]" />
+                <div className="font-display font-bold text-[15px]">Transfer log</div>
+              </div>
+              {transfers ? <div className="rh-label">{transfers.length} total</div> : null}
+            </div>
+            {!transfers ? (
+              <Spinner />
+            ) : transfers.length === 0 ? (
+              <EmptyState title="No transfers yet" body="Transfers requested from the Members tab appear here with their approval state." />
+            ) : (
+              <div className="overflow-x-auto">
+              <table className="rh-table min-w-[600px]">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Route</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transfers.map((t) => (
+                    <tr key={t.id}>
+                      <td>
+                        <div className="font-bold">{t.memberName}</div>
+                        <div className="font-mono text-[11px] text-[var(--ink-faint)]">{t.membershipNumber}</div>
+                      </td>
+                      <td className="text-[var(--ink-soft)]">
+                        {t.fromStation} → <b>{t.toStation}</b>
+                      </td>
+                      <td className="text-[var(--ink-soft)] max-w-[200px]">{t.reason}</td>
+                      <td><StatusPill status={t.status} /></td>
+                      <td className="text-[12px] text-[var(--ink-soft)]">{fmtDateTime(t.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            )}
+          </div>
+
+          <div className="rh-card p-5 lg:col-span-5 xl:col-span-4 flex flex-col">
+            <div className="flex items-center gap-2 mb-3">
+              <IconBell className="w-4 h-4 text-[var(--ink-faint)]" />
+              <div className="font-display font-bold text-[15px]">Publish an announcement</div>
+            </div>
+            <div className="space-y-3 flex-1 flex flex-col">
+              <input className="rh-input" placeholder="Title" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} />
+              <textarea className="rh-input min-h-[110px] flex-1" placeholder="Message to members…" value={annBody} onChange={(e) => setAnnBody(e.target.value)} />
+              <div className="flex items-center gap-3 pt-1">
+                <button className="rh-btn rh-btn-primary" disabled={busy || !annTitle.trim() || !annBody.trim()} onClick={publishAnnouncement}>
+                  Publish
+                </button>
+              </div>
+              {error ? <ErrorNote msg={error} /> : null}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

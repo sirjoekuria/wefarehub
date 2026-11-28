@@ -188,6 +188,7 @@ export const pickupStations = pgTable(
     name: text("name").notNull(),
     code: varchar("code", { length: 40 }).notNull(),
     location: text("location"),
+    locationUrl: text("location_url"),
     latitude: doublePrecision("latitude"),
     longitude: doublePrecision("longitude"),
     description: text("description"),
