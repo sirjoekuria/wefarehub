@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   members, pickupStations, memberCustomFieldDefinitions, memberCustomFieldValues, membershipTransfers,
@@ -43,8 +43,8 @@ export async function GET(req: Request) {
       .select()
       .from(members)
       .where(conds.length === 1 ? conds[0] : and(...conds))
-      .orderBy(desc(members.id))
-      .limit(300);
+      .orderBy(asc(members.firstName), asc(members.middleName), asc(members.surname), asc(members.id))
+      .limit(2000);
 
     // station names
     const stations = await db

@@ -63,6 +63,15 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [selectedStationId, setSelectedStationId] = useState<number>(0);
   const [copiedLink, setCopiedLink] = useState(false);
+  const filterKey = `${org.id}|${q}|${status}|${stationFilter}`;
+  const [pageState, setPageState] = useState<{ key: string; page: number }>({ key: filterKey, page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (next: number | ((p: number) => number)) =>
+    setPageState((prev) => {
+      const cur = prev.key === filterKey ? prev.page : 1;
+      return { key: filterKey, page: typeof next === "function" ? next(cur) : next };
+    });
+  const pageSize = 8;
 
   const load = () => {
     const qs = new URLSearchParams({ orgId: String(org.id) });
@@ -95,7 +104,22 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
   );
   const activeStation = stationFilter === "all" ? null : stations.find((s) => s.id === stationFilter) ?? null;
 
-  const filtered = useMemo(() => rows ?? [], [rows]);
+  const filtered = useMemo(() => {
+    const list = [...(rows ?? [])];
+    list.sort((a, b) => {
+      const nameA = `${a.firstName} ${a.middleName ?? ""} ${a.surname}`.replace(/\s+/g, " ").trim();
+      const nameB = `${b.firstName} ${b.middleName ?? ""} ${b.surname}`.replace(/\s+/g, " ").trim();
+      return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+    });
+    return list;
+  }, [rows]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filtered, currentPage],
+  );
 
   function startEdit(m: Member) {
     setEditForm({
@@ -439,20 +463,21 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
           <EmptyState title="No members match" body="Try a different search or filter — or approve an application to add a member." />
         </div>
       ) : (
-        <div className="rh-card overflow-x-auto">
-          <table className="rh-table min-w-[640px]">
-            <thead>
-              <tr>
-                <th>Member</th>
-                {!isChair ? <th>Station</th> : null}
-                <th>Phone</th>
-                <th>Status</th>
-                <th>Registered</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((m) => (
+        <div className="space-y-3">
+          <div className="rh-card overflow-x-auto">
+            <table className="rh-table min-w-[640px]">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  {!isChair ? <th>Station</th> : null}
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th>Registered</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((m) => (
                 <tr key={m.id} className="cursor-pointer" onClick={() => { setOpen(m); setMode(""); setError(""); }}>
                   <td>
                     <div className="flex items-center gap-2.5">
@@ -512,6 +537,35 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
               ))}
             </tbody>
           </table>
+          </div>
+          {filtered.length > pageSize ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--ink-soft)] px-1">
+              <span>
+                Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} members
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  className="rh-btn rh-btn-outline rh-btn-sm"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </button>
+                <span className="px-2 font-bold text-[var(--ink)]">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="rh-btn rh-btn-outline rh-btn-sm"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
 
