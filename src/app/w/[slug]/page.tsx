@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { organizations, pickupStations } from "@/db/rh-schema";
+import { organizations, pickupStations, users } from "@/db/rh-schema";
 import { getSessionUser, getAccess, getOrgBySlug } from "@/lib/authz";
 import { Workspace } from "@/components/workspace/Workspace";
 
@@ -30,10 +30,21 @@ export default async function WorkspacePage({ params }: { params: Promise<{ slug
     chairStationName = st?.name ?? null;
   }
 
+  const [userRow] = await db
+    .select({ avatarUrl: users.avatarUrl })
+    .from(users)
+    .where(eq(users.id, user.id));
+
   return (
     <Workspace
       initial={{
-        user: { id: user.id, email: user.email, fullName: user.fullName, platformRole: user.platformRole },
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+          avatarUrl: userRow?.avatarUrl ?? null,
+        },
         org: {
           id: org.id,
           name: org.name,

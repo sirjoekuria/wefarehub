@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -27,7 +27,7 @@ export type OrgInit = {
   description: string | null; status: string; formVersion: number;
 };
 export type WorkspaceInitial = {
-  user: { id: number; email: string; fullName: string; platformRole: string | null };
+  user: { id: number; email: string; fullName: string; platformRole: string | null; avatarUrl?: string | null };
   org: OrgInit;
   role: "owner" | "admin" | "secretary" | "treasurer" | null;
   chairStationId: number | null;
@@ -66,12 +66,74 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
   const [switchOpen, setSwitchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initial.user.avatarUrl ?? null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [sub, setSub] = useState<SubInfo | null>(null);
   const [pendingApps, setPendingApps] = useState(0);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  async function onAvatarFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setAvatarError("");
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Please choose an image file (JPG, PNG, or WEBP).");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError("Photo is too large — maximum 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result);
+      setAvatarBusy(true);
+      try {
+        const res = await fetch("/api/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ avatarUrl: dataUrl }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setAvatarError(data?.error || "Failed to upload photo.");
+          return;
+        }
+        setAvatarFailed(false);
+        setAvatarUrl(data.avatarUrl ?? dataUrl);
+      } catch {
+        setAvatarError("Network error while uploading photo.");
+      } finally {
+        setAvatarBusy(false);
+      }
+    };
+    reader.onerror = () => setAvatarError("Could not read that image file.");
+    reader.readAsDataURL(file);
+  }
+
+  async function removeAvatar() {
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: null }),
+      });
+      if (res.ok) {
+        setAvatarUrl(null);
+        setAvatarFailed(false);
+      }
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
 
   // subscription state drives the hard suspension gate
   useEffect(() => {
@@ -393,10 +455,10 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
                 aria-expanded={profileOpen}
               >
                 <div className="w-9 h-9 rounded-full bg-[#1e40af] overflow-hidden ring-2 ring-slate-100 shrink-0 flex items-center justify-center text-xs font-bold text-white">
-                  {!avatarFailed ? (
+                  {avatarUrl && !avatarFailed ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
+                      src={avatarUrl}
                       alt={user.fullName || "Admin"}
                       onError={() => setAvatarFailed(true)}
                       className="w-full h-full object-cover"
@@ -442,6 +504,36 @@ export function Workspace({ initial }: { initial: WorkspaceInitial }) {
                   </div>
 
                   <div className="p-1.5 space-y-0.5">
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={onAvatarFileChange}
+                    />
+                    <button
+                      type="button"
+                      disabled={avatarBusy}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <IconUsers className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>{avatarBusy ? "Uploading photo…" : avatarUrl ? "Change Profile Photo" : "Upload Profile Photo"}</span>
+                    </button>
+                    {avatarUrl ? (
+                      <button
+                        type="button"
+                        disabled={avatarBusy}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                        onClick={removeAvatar}
+                      >
+                        <IconX className="w-4 h-4 shrink-0" />
+                        <span>Remove Photo</span>
+                      </button>
+                    ) : null}
+                    {avatarError ? (
+                      <div className="px-3 py-1.5 text-[11.5px] font-semibold text-rose-600">{avatarError}</div>
+                    ) : null}
                     {isOfficer ? (
                       <button
                         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors"

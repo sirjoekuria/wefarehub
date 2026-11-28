@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { organizationMemberships, stationOfficials, pickupStations, organizations } from "@/db/rh-schema";
-import { requireUser } from "@/lib/authz";
-import { fail, ok } from "@/lib/rh-api";
+import { db, persistDb } from "@/db";
+import { users, organizationMemberships, stationOfficials, pickupStations, organizations } from "@/db/rh-schema";
+import { requireUser, HttpError } from "@/lib/authz";
+import { fail, ok, body } from "@/lib/rh-api";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,30 @@ export async function GET() {
       orgs: mems,
       chairStations: chairs,
     });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const user = await requireUser();
+    const b = await body<{ avatarUrl?: string | null }>(req);
+    let nextAvatar: string | null = null;
+    if (b.avatarUrl != null && String(b.avatarUrl).trim() !== "") {
+      const val = String(b.avatarUrl).trim();
+      if (!val.startsWith("data:image/")) {
+        throw new HttpError(400, "Please upload a valid image file.");
+      }
+      if (val.length > 3_500_000) {
+        throw new HttpError(400, "Profile photo is too large (maximum 2.5 MB).");
+      }
+      nextAvatar = val;
+    }
+
+    await db.update(users).set({ avatarUrl: nextAvatar }).where(eq(users.id, user.id));
+    await persistDb();
+    return ok({ avatarUrl: nextAvatar });
   } catch (e) {
     return fail(e);
   }
