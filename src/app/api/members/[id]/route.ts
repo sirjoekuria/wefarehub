@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, persistDb } from "@/db";
 import {
   members, pickupStations, memberCustomFieldDefinitions, memberCustomFieldValues, membershipTransfers,
 } from "@/db/rh-schema";
@@ -108,7 +108,13 @@ export async function PATCH(req: Request, { params }: Params) {
     const b = await body<Record<string, unknown>>(req);
     const set: Record<string, unknown> = { updatedAt: new Date() };
     for (const k of ["firstName", "middleName", "surname", "phone", "altPhone", "email", "area", "dob", "gender", "nationalId", "photoUrl", "bikeRegNo", "bikeModel", "bikeOwnership", "existingQrId"] as const) {
-      if (k in b) set[k] = b[k] == null || b[k] === "" ? null : String(b[k]);
+      if (k in b) {
+        const val = b[k] == null || String(b[k]).trim() === "" ? null : String(b[k]).trim();
+        if ((k === "firstName" || k === "surname") && !val) {
+          throw new HttpError(400, `${k === "firstName" ? "First name" : "Surname"} cannot be empty.`);
+        }
+        set[k] = val;
+      }
     }
     if ("status" in b) {
       const s = String(b.status);
@@ -121,11 +127,75 @@ export async function PATCH(req: Request, { params }: Params) {
 
     if (Object.keys(set).length <= 1) throw new HttpError(400, "Nothing to update.");
     await db.update(members).set(set as never).where(eq(members.id, memberId));
-    await audit(user.id, orgId, "member.updated", {
+
+    const reason = typeof b.reason === "string" && b.reason.trim() ? b.reason.trim() : undefined;
+    const updatedFields = Object.keys(set).filter((k) => k !== "updatedAt");
+    const statusOnly = updatedFields.length === 1 && updatedFields[0] === "status";
+    const action =
+      statusOnly && set.status === "suspended"
+        ? "member.suspended"
+        : statusOnly && m.status === "suspended" && set.status === "active"
+        ? "member.reactivated"
+        : statusOnly
+        ? "member.status_changed"
+        : "member.updated";
+
+    await audit(user.id, orgId, action, {
       entity: "member",
       entityId: memberId,
-      details: { fields: Object.keys(set).filter((k) => k !== "updatedAt"), status: set.status },
+      details: {
+        fullName: [set.firstName ?? m.firstName, set.surname ?? m.surname].filter(Boolean).join(" "),
+        membershipNumber: m.membershipNumber,
+        fields: updatedFields,
+        previousStatus: m.status,
+        status: set.status ?? m.status,
+        ...(reason ? { reason } : {}),
+      },
     });
+    await persistDb();
+    return ok({ ok: true });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Association owners/admins only: permanently delete a member and log in audit trail. */
+export async function DELETE(req: Request, { params }: Params) {
+  try {
+    const user = await requireUser();
+    const memberId = Number((await params).id);
+    if (!Number.isFinite(memberId)) throw new HttpError(400, "Invalid member id.");
+
+    let rawBody: Record<string, unknown> = {};
+    try {
+      rawBody = await req.json();
+    } catch {
+      rawBody = {};
+    }
+    const orgId = qnum(req, "orgId") ?? (Number(rawBody.orgId) || 0);
+    if (!orgId) throw new HttpError(400, "orgId is required.");
+
+    await requireOrgRole(user.id, orgId, ["owner", "admin"]);
+    await assertEntitled(orgId);
+
+    const [m] = await db.select().from(members).where(and(eq(members.id, memberId), eq(members.orgId, orgId)));
+    if (!m) throw new HttpError(404, "Member not found in this workspace.");
+
+    await db.delete(members).where(and(eq(members.id, memberId), eq(members.orgId, orgId)));
+
+    const reason = typeof rawBody.reason === "string" && rawBody.reason.trim() ? rawBody.reason.trim() : undefined;
+    await audit(user.id, orgId, "member.deleted", {
+      entity: "member",
+      entityId: memberId,
+      details: {
+        fullName: [m.firstName, m.middleName, m.surname].filter(Boolean).join(" "),
+        membershipNumber: m.membershipNumber,
+        stationId: m.stationId,
+        previousStatus: m.status,
+        ...(reason ? { reason } : {}),
+      },
+    });
+    await persistDb();
     return ok({ ok: true });
   } catch (e) {
     return fail(e);

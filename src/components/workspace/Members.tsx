@@ -6,12 +6,12 @@ import { Spinner, StatusPill, EmptyState, Modal, Field, ErrorNote, fmtDate, fmtD
 import { IconSearch, IconCard, IconTransfer, IconDownload, IconX, IconStages, IconPlus, IconLink, IconCheck, IconUsers } from "@/components/icons";
 
 type Member = {
-  id: number; firstName: string; middleName: string | null; surname: string; phone: string | null;
+  id: number; firstName: string; middleName: string | null; surname: string; phone: string | null; altPhone: string | null;
   email: string | null; area: string | null; dob: string | null; gender: string | null;
   nationalId: string | null; photoUrl: string | null;
   idImageUrl: string | null; idType: string | null; idNumber: string | null; idName: string | null;
   idDob: string | null; idGender: string | null; idIssuedAt: string | null; idExpiryAt: string | null;
-  bikeRegNo: string | null; bikeModel: string | null;
+  bikeRegNo: string | null; bikeModel: string | null; bikeOwnership: string | null;
   membershipNumber: string | null; existingQrId: string | null; status: string; source: string;
   registrationDate: string | null; approvedAt: string | null; stationId: number; stationName: string;
   customValues: Record<string, string>; transferCount: number;
@@ -29,8 +29,25 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
   const [open, setOpen] = useState<Member | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"" | "status" | "transfer">("");
+  const [mode, setMode] = useState<"" | "edit" | "suspend" | "reactivate" | "status" | "transfer" | "delete">("");
   const [newStatus, setNewStatus] = useState("active");
+  const [actionReason, setActionReason] = useState("");
+  const [editForm, setEditForm] = useState({
+    firstName: "",
+    middleName: "",
+    surname: "",
+    phone: "",
+    altPhone: "",
+    email: "",
+    area: "",
+    dob: "",
+    gender: "",
+    nationalId: "",
+    bikeRegNo: "",
+    bikeModel: "",
+    bikeOwnership: "",
+    existingQrId: "",
+  });
   const [toStation, setToStation] = useState<number>(0);
   const [transferReason, setTransferReason] = useState("");
   const [stations, setStations] = useState<{ id: number; name: string; code: string; isArchived: boolean; memberCount: number }[]>([]);
@@ -73,15 +90,40 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
 
   const filtered = useMemo(() => rows ?? [], [rows]);
 
-  async function saveStatus() {
+  function startEdit(m: Member) {
+    setEditForm({
+      firstName: m.firstName ?? "",
+      middleName: m.middleName ?? "",
+      surname: m.surname ?? "",
+      phone: m.phone ?? "",
+      altPhone: m.altPhone ?? "",
+      email: m.email ?? "",
+      area: m.area ?? "",
+      dob: m.dob ?? "",
+      gender: m.gender ?? "",
+      nationalId: m.nationalId ?? "",
+      bikeRegNo: m.bikeRegNo ?? "",
+      bikeModel: m.bikeModel ?? "",
+      bikeOwnership: m.bikeOwnership ?? "",
+      existingQrId: m.existingQrId ?? "",
+    });
+    setError("");
+    setMode("edit");
+  }
+
+  async function saveEdit() {
     if (!open) return;
+    if (!editForm.firstName.trim() || !editForm.surname.trim()) {
+      setError("First name and surname are required.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       const res = await fetch(`/api/members/${open.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgId: org.id, status: newStatus }),
+        body: JSON.stringify({ orgId: org.id, ...editForm }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Update failed");
@@ -90,6 +132,59 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
       refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveStatus(targetStatus?: string, reason?: string) {
+    if (!open) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/members/${open.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orgId: org.id,
+          status: targetStatus ?? newStatus,
+          ...(reason?.trim() ? { reason: reason.trim() } : {}),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error ?? "Update failed");
+      setOpen(null);
+      setMode("");
+      setActionReason("");
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteMember() {
+    if (!open) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/members/${open.id}?orgId=${org.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orgId: org.id,
+          ...(actionReason.trim() ? { reason: actionReason.trim() } : {}),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error ?? "Delete failed");
+      setOpen(null);
+      setMode("");
+      setActionReason("");
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed");
     } finally {
       setBusy(false);
     }
@@ -309,9 +404,33 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
                   <td><StatusPill status={m.status} /></td>
                   <td className="text-[var(--ink-soft)] text-[12.5px]">{fmtDate(m.registrationDate)}</td>
                   <td className="text-right whitespace-nowrap">
-                    <button className="rh-btn rh-btn-ghost rh-btn-sm" title="Membership card">
-                      <IconCard className="w-4 h-4" />
-                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      {isOfficer ? (
+                        <button
+                          className="rh-btn rh-btn-outline rh-btn-sm"
+                          title="Edit or manage member"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(m);
+                            startEdit(m);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      ) : null}
+                      <button
+                        className="rh-btn rh-btn-ghost rh-btn-sm"
+                        title="Membership card"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpen(m);
+                          setMode("");
+                          setError("");
+                        }}
+                      >
+                        <IconCard className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -410,12 +529,177 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
                 <div className="border-t border-[var(--line)] pt-4">
                   {mode === "" ? (
                     <div className="flex flex-wrap gap-2">
-                      <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => { setMode("status"); setNewStatus(open.status); }}>
+                      <button className="rh-btn rh-btn-primary rh-btn-sm" onClick={() => startEdit(open)}>
+                        Edit details
+                      </button>
+                      {open.status === "suspended" ? (
+                        <button
+                          className="rh-btn rh-btn-outline rh-btn-sm !border-emerald-300 !text-emerald-700 hover:!bg-emerald-50"
+                          onClick={() => {
+                            setActionReason("");
+                            setError("");
+                            setMode("reactivate");
+                          }}
+                        >
+                          Reactivate
+                        </button>
+                      ) : (
+                        <button
+                          className="rh-btn rh-btn-outline rh-btn-sm !border-amber-300 !text-amber-800 hover:!bg-amber-50"
+                          onClick={() => {
+                            setActionReason("");
+                            setError("");
+                            setMode("suspend");
+                          }}
+                        >
+                          Suspend
+                        </button>
+                      )}
+                      <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => { setMode("status"); setNewStatus(open.status); setActionReason(""); setError(""); }}>
                         Change status
                       </button>
-                      <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => { setMode("transfer"); setToStation(stations.find((s) => !s.isArchived)?.id ?? 0); setTransferReason(""); }}>
+                      <button className="rh-btn rh-btn-outline rh-btn-sm" onClick={() => { setMode("transfer"); setToStation(stations.find((s) => !s.isArchived)?.id ?? 0); setTransferReason(""); setError(""); }}>
                         <IconTransfer className="w-4 h-4" /> Request transfer
                       </button>
+                      <button
+                        className="rh-btn rh-btn-outline rh-btn-sm !border-red-300 !text-red-700 hover:!bg-red-50 ml-auto"
+                        onClick={() => {
+                          setActionReason("");
+                          setError("");
+                          setMode("delete");
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ) : mode === "edit" ? (
+                    <div className="space-y-3">
+                      <div className="font-bold text-[13px] text-[var(--ink)]">Edit Member Details</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <Field label="First name *">
+                          <input className="rh-input" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} />
+                        </Field>
+                        <Field label="Middle name">
+                          <input className="rh-input" value={editForm.middleName} onChange={(e) => setEditForm({ ...editForm, middleName: e.target.value })} />
+                        </Field>
+                        <Field label="Surname *">
+                          <input className="rh-input" value={editForm.surname} onChange={(e) => setEditForm({ ...editForm, surname: e.target.value })} />
+                        </Field>
+                        <Field label="Phone">
+                          <input className="rh-input" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+                        </Field>
+                        <Field label="Alt phone">
+                          <input className="rh-input" value={editForm.altPhone} onChange={(e) => setEditForm({ ...editForm, altPhone: e.target.value })} />
+                        </Field>
+                        <Field label="Email">
+                          <input className="rh-input" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+                        </Field>
+                        <Field label="Area / Estate">
+                          <input className="rh-input" value={editForm.area} onChange={(e) => setEditForm({ ...editForm, area: e.target.value })} />
+                        </Field>
+                        <Field label="National ID">
+                          <input className="rh-input" value={editForm.nationalId} onChange={(e) => setEditForm({ ...editForm, nationalId: e.target.value })} />
+                        </Field>
+                        <Field label="Date of birth">
+                          <input className="rh-input" type="date" value={editForm.dob} onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })} />
+                        </Field>
+                        <Field label="Gender">
+                          <select className="rh-input" value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}>
+                            <option value="">Select…</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                          </select>
+                        </Field>
+                        <Field label="Bike reg no.">
+                          <input className="rh-input" value={editForm.bikeRegNo} onChange={(e) => setEditForm({ ...editForm, bikeRegNo: e.target.value })} />
+                        </Field>
+                        <Field label="Bike model">
+                          <input className="rh-input" value={editForm.bikeModel} onChange={(e) => setEditForm({ ...editForm, bikeModel: e.target.value })} />
+                        </Field>
+                        <Field label="Bike ownership">
+                          <select className="rh-input" value={editForm.bikeOwnership} onChange={(e) => setEditForm({ ...editForm, bikeOwnership: e.target.value })}>
+                            <option value="">Select…</option>
+                            <option value="Owned">Owned</option>
+                            <option value="Hired">Hired</option>
+                            <option value="Financed">Financed</option>
+                          </select>
+                        </Field>
+                        <Field label="Existing QR / Card ID">
+                          <input className="rh-input" value={editForm.existingQrId} onChange={(e) => setEditForm({ ...editForm, existingQrId: e.target.value })} />
+                        </Field>
+                      </div>
+                      <div className="flex gap-2 pt-1">
+                        <button className="rh-btn rh-btn-primary rh-btn-sm" disabled={busy} onClick={saveEdit}>
+                          {busy ? "Saving…" : "Save changes"}
+                        </button>
+                        <button className="rh-btn rh-btn-ghost rh-btn-sm" onClick={() => setMode("")}>
+                          <IconX className="w-3.5 h-3.5" /> Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : mode === "suspend" || mode === "reactivate" ? (
+                    <div className="space-y-2.5">
+                      <div
+                        className={`rounded-xl p-3 text-[12.5px] font-semibold border ${
+                          mode === "suspend"
+                            ? "bg-amber-50 border-amber-200 text-amber-900"
+                            : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        }`}
+                      >
+                        {mode === "suspend"
+                          ? `Suspend ${open.firstName} ${open.surname}? Their digital card will show as suspended, and this action will be recorded in the audit log.`
+                          : `Reactivate ${open.firstName} ${open.surname}? Their membership will return to active status, and this action will be recorded in the audit log.`}
+                      </div>
+                      <Field label="Reason (optional, saved to audit log)">
+                        <input
+                          className="rh-input"
+                          value={actionReason}
+                          onChange={(e) => setActionReason(e.target.value)}
+                          placeholder={mode === "suspend" ? "e.g. Disciplinary / unpaid dues" : "e.g. Dues cleared"}
+                        />
+                      </Field>
+                      <div className="flex gap-2">
+                        <button
+                          className={`rh-btn rh-btn-sm ${
+                            mode === "suspend"
+                              ? "!bg-amber-600 hover:!bg-amber-700 text-white"
+                              : "rh-btn-primary"
+                          }`}
+                          disabled={busy}
+                          onClick={() => saveStatus(mode === "suspend" ? "suspended" : "active", actionReason)}
+                        >
+                          {busy ? "Saving…" : mode === "suspend" ? "Confirm Suspend" : "Confirm Reactivate"}
+                        </button>
+                        <button className="rh-btn rh-btn-ghost rh-btn-sm" onClick={() => setMode("")}>
+                          <IconX className="w-3.5 h-3.5" /> Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : mode === "delete" ? (
+                    <div className="space-y-2.5">
+                      <div className="rounded-xl p-3 text-[12.5px] font-semibold border bg-red-50 border-red-200 text-red-900">
+                        Permanently delete <b>{open.firstName} {open.surname}</b> ({open.membershipNumber ?? "no number"})? This removes their member record and is recorded in the audit log.
+                      </div>
+                      <Field label="Reason for deletion (optional, saved to audit log)">
+                        <input
+                          className="rh-input"
+                          value={actionReason}
+                          onChange={(e) => setActionReason(e.target.value)}
+                          placeholder="e.g. Duplicate record / left association"
+                        />
+                      </Field>
+                      <div className="flex gap-2">
+                        <button
+                          className="rh-btn rh-btn-sm !bg-red-600 hover:!bg-red-700 text-white"
+                          disabled={busy}
+                          onClick={deleteMember}
+                        >
+                          {busy ? "Deleting…" : "Permanently Delete"}
+                        </button>
+                        <button className="rh-btn rh-btn-ghost rh-btn-sm" onClick={() => setMode("")}>
+                          <IconX className="w-3.5 h-3.5" /> Cancel
+                        </button>
+                      </div>
                     </div>
                   ) : mode === "status" ? (
                     <div className="space-y-2.5">
@@ -426,8 +710,11 @@ export function Members({ org, isChair, isOfficer, stationFilter, setStationFilt
                           ))}
                         </select>
                       </Field>
+                      <Field label="Reason (optional, saved to audit log)">
+                        <input className="rh-input" value={actionReason} onChange={(e) => setActionReason(e.target.value)} placeholder="Reason for status change" />
+                      </Field>
                       <div className="flex gap-2">
-                        <button className="rh-btn rh-btn-primary rh-btn-sm" disabled={busy} onClick={saveStatus}>Save</button>
+                        <button className="rh-btn rh-btn-primary rh-btn-sm" disabled={busy} onClick={() => saveStatus(newStatus, actionReason)}>Save</button>
                         <button className="rh-btn rh-btn-ghost rh-btn-sm" onClick={() => setMode("")}><IconX className="w-3.5 h-3.5" /> Cancel</button>
                       </div>
                     </div>
