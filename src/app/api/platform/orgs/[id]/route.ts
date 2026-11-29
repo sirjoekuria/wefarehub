@@ -38,6 +38,7 @@ export async function PATCH(req: Request, { params }: Params) {
         .set({ status: "suspended", notes: `Suspended by platform: ${reason ?? "no reason"}` })
         .where(eq(organizationSubscriptions.orgId, orgId));
       await audit(user.id, orgId, "org.suspended", { entity: "organization", entityId: orgId, details: { reason } });
+      await persistDb();
       return ok({ ok: true });
     }
 
@@ -50,6 +51,7 @@ export async function PATCH(req: Request, { params }: Params) {
         .set({ status: "active", currentPeriodStart: start, currentPeriodEnd: end, notes: `Reinstated: ${reason ?? ""}` })
         .where(eq(organizationSubscriptions.orgId, orgId));
       await audit(user.id, orgId, "org.reinstated", { entity: "organization", entityId: orgId, details: { reason } });
+      await persistDb();
       return ok({ ok: true });
     }
 
@@ -76,6 +78,7 @@ export async function PATCH(req: Request, { params }: Params) {
         entityId: orgId,
         details: { plan: plan.code, cycle: billingCycle },
       });
+      await persistDb();
       return ok({ ok: true });
     }
 
