@@ -1,19 +1,8 @@
 import "server-only";
-import { pglite, persistDb } from "@/db";
-import { db } from "@/db";
-import { users } from "@/db/rh-schema";
-import { eq, sql } from "drizzle-orm";
+import { pglite, persistDb, db, USE_POSTGRES } from "@/db";
+import { sql } from "drizzle-orm";
 import fs from "node:fs";
 import path from "node:path";
-
-// In production (Postgres), schema is managed by drizzle migrations run at deploy time,
-// or self-healed on first boot if tables are missing.
-// In local dev (PGlite), we self-heal the schema on first boot.
-const USE_POSTGRES = Boolean(
-  process.env.DATABASE_URL &&
-    !process.env.DATABASE_URL.includes("[YOUR-SUPABASE-DB-PASSWORD]") &&
-    (process.env.VERCEL === "1" || process.env.NODE_ENV === "production"),
-);
 
 let seeding: Promise<void> | null = null;
 

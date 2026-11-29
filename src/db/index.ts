@@ -6,9 +6,21 @@ import fs from "node:fs";
 // fall back to PGlite for local development.
 // ---------------------------------------------------------------------------
 
-const USE_POSTGRES = Boolean(
-  process.env.DATABASE_URL &&
-    !process.env.DATABASE_URL.includes("[YOUR-SUPABASE-DB-PASSWORD]") &&
+function isValidPostgresUrl(url?: string): boolean {
+  if (!url) return false;
+  if (url.includes("YOUR-SUPABASE-DB-PASSWORD") || url.includes("[") || url.includes("]")) {
+    return false;
+  }
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "postgres:" || parsed.protocol === "postgresql:";
+  } catch {
+    return false;
+  }
+}
+
+export const USE_POSTGRES = Boolean(
+  isValidPostgresUrl(process.env.DATABASE_URL) &&
     (process.env.VERCEL === "1" || process.env.NODE_ENV === "production"),
 );
 
